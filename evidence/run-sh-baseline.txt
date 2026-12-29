@@ -1,0 +1,225 @@
+[run] python: Python 3.13.18
+[run] install backend/test dependencies from offline wheelhouse
+Looking in links: wheelhouse
+Requirement already satisfied: fastapi==0.115.14 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 1)) (0.115.14)
+Requirement already satisfied: uvicorn==0.35.0 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 2)) (0.35.0)
+Requirement already satisfied: sqlalchemy==2.0.41 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 3)) (2.0.41)
+Requirement already satisfied: asyncpg==0.30.0 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 4)) (0.30.0)
+Requirement already satisfied: greenlet==3.2.4 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 5)) (3.2.4)
+Requirement already satisfied: alembic==1.16.2 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 6)) (1.16.2)
+Requirement already satisfied: pydantic==2.11.7 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 7)) (2.11.7)
+Requirement already satisfied: httpx==0.28.1 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 8)) (0.28.1)
+Requirement already satisfied: pytest==8.4.2 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 9)) (8.4.2)
+Requirement already satisfied: pytest-asyncio==1.1.0 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 10)) (1.1.0)
+Requirement already satisfied: playwright==1.51.0 in .\.venv\Lib\site-packages (from -r clearkit/api/requirements.txt (line 11)) (1.51.0)
+Requirement already satisfied: starlette<0.47.0,>=0.40.0 in .\.venv\Lib\site-packages (from fastapi==0.115.14->-r clearkit/api/requirements.txt (line 1)) (0.46.2)
+Requirement already satisfied: typing-extensions>=4.8.0 in .\.venv\Lib\site-packages (from fastapi==0.115.14->-r clearkit/api/requirements.txt (line 1)) (4.16.0)
+Requirement already satisfied: annotated-types>=0.6.0 in .\.venv\Lib\site-packages (from pydantic==2.11.7->-r clearkit/api/requirements.txt (line 7)) (0.9.0)
+Requirement already satisfied: pydantic-core==2.33.2 in .\.venv\Lib\site-packages (from pydantic==2.11.7->-r clearkit/api/requirements.txt (line 7)) (2.33.2)
+Requirement already satisfied: typing-inspection>=0.4.0 in .\.venv\Lib\site-packages (from pydantic==2.11.7->-r clearkit/api/requirements.txt (line 7)) (0.4.5)
+Requirement already satisfied: click>=7.0 in .\.venv\Lib\site-packages (from uvicorn==0.35.0->-r clearkit/api/requirements.txt (line 2)) (8.5.1)
+Requirement already satisfied: h11>=0.8 in .\.venv\Lib\site-packages (from uvicorn==0.35.0->-r clearkit/api/requirements.txt (line 2)) (0.16.0)
+Requirement already satisfied: Mako in .\.venv\Lib\site-packages (from alembic==1.16.2->-r clearkit/api/requirements.txt (line 6)) (1.4.3)
+Requirement already satisfied: anyio in .\.venv\Lib\site-packages (from httpx==0.28.1->-r clearkit/api/requirements.txt (line 8)) (4.16.0)
+Requirement already satisfied: certifi in .\.venv\Lib\site-packages (from httpx==0.28.1->-r clearkit/api/requirements.txt (line 8)) (2026.11.20)
+Requirement already satisfied: httpcore==1.* in .\.venv\Lib\site-packages (from httpx==0.28.1->-r clearkit/api/requirements.txt (line 8)) (1.0.9)
+Requirement already satisfied: idna in .\.venv\Lib\site-packages (from httpx==0.28.1->-r clearkit/api/requirements.txt (line 8)) (3.22)
+Requirement already satisfied: colorama>=0.4 in .\.venv\Lib\site-packages (from pytest==8.4.2->-r clearkit/api/requirements.txt (line 9)) (0.4.6)
+Requirement already satisfied: iniconfig>=1 in .\.venv\Lib\site-packages (from pytest==8.4.2->-r clearkit/api/requirements.txt (line 9)) (2.3.1)
+Requirement already satisfied: packaging>=20 in .\.venv\Lib\site-packages (from pytest==8.4.2->-r clearkit/api/requirements.txt (line 9)) (26.4)
+Requirement already satisfied: pluggy<2,>=1.5 in .\.venv\Lib\site-packages (from pytest==8.4.2->-r clearkit/api/requirements.txt (line 9)) (1.7.0)
+Requirement already satisfied: pygments>=2.7.2 in .\.venv\Lib\site-packages (from pytest==8.4.2->-r clearkit/api/requirements.txt (line 9)) (2.21.1)
+Requirement already satisfied: pyee<13,>=12 in .\.venv\Lib\site-packages (from playwright==1.51.0->-r clearkit/api/requirements.txt (line 11)) (12.1.1)
+Requirement already satisfied: MarkupSafe>=2.0 in .\.venv\Lib\site-packages (from Mako->alembic==1.16.2->-r clearkit/api/requirements.txt (line 6)) (3.0.4)
+[run] start isolated PostgreSQL 17.6
+PostgreSQL ready at 127.0.0.1:55433; DSN written to .local/pg_dsn.txt
+[run] reset schema, migrate and seed
+public schema reset
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, initial schema
+{"seed": 20261227, "regions": 6, "hs_codes": 200, "declarations": 1500, "callbacks": 4000}
+[run] node: v22.23.4
+[run] install frontend lockfile (lifecycle scripts disabled; esbuild binary comes from the lockfile)
+Already up to date
+Done in 655ms using pnpm v11.28.5
+[run] run verifier (32 cases; simulator is started on loopback by verifier/conftest.py if absent)
+============================= test session starts =============================
+platform win32 -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0
+rootdir: D:\ClawHunt\deliverables\p19081-clearkit-api-integration\verifier
+configfile: pytest.ini
+testpaths: .
+plugins: anyio-4.16.0, asyncio-1.1.0
+asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=session, asyncio_default_test_loop_scope=session
+collected 32 items
+
+test_callbacks.py .F....                                                 [ 18%]
+test_resilience_regression.py ...F.                                      [ 34%]
+test_state_version.py ...F..                                             [ 53%]
+test_submission.py .FF...                                                [ 71%]
+test_supplements.py ..F.                                                 [ 84%]
+test_tax_reconciliation.py .F..                                          [ 96%]
+test_ui_e2e.py .                                                         [100%]
+
+================================== FAILURES ===================================
+___________________ test_tampered_callback_is_rejected_401 ____________________
+
+client = <httpx.AsyncClient object at 0x000001EA1FB9BBF0>
+
+    async def test_tampered_callback_is_rejected_401(client):
+        data = await must_create(client, "CB-TAMPER-001", value_cents=250_000)
+        declaration = data["declarations"][0]
+        response = await send_callback(
+            client,
+            declaration["declaration_no"],
+            version=2,
+            status="released",
+            declared_value_cents=declaration["declared_value_cents"],
+            tamper=True,
+        )
+>       assert response.status_code == 401, response.text
+E       AssertionError: {"event_id":"EVT--001-0001-01-V2-a1246dcc","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E       assert 200 == 401
+E        +  where 200 = <Response [200 OK]>.status_code
+
+test_callbacks.py:46: AssertionError
+__________________ test_lost_callback_is_repaired_by_polling __________________
+
+client = <httpx.AsyncClient object at 0x000001EA1FAF9A90>
+
+    async def test_lost_callback_is_repaired_by_polling(client):
+        data = await must_create(client, "RES-POLL-001", value_cents=120_000)
+        declaration = data["declarations"][0]
+        await simulator_receipt(
+            declaration["declaration_no"],
+            status="released",
+            version=2,
+        )
+        response = await client.post(
+            f"/api/v1/declarations/{declaration['declaration_no']}/sync",
+            json={},
+            headers=clock_headers(),
+        )
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+test_resilience_regression.py:80: AssertionError
+__________________________ test_returned_is_terminal __________________________
+
+client = <httpx.AsyncClient object at 0x000001EA1FAFB4D0>
+
+    async def test_returned_is_terminal(client):
+        data = await must_create(client, "ST-RETURN-001", value_cents=150_000)
+        declaration = data["declarations"][0]
+        returned = await send_callback(
+            client,
+            declaration["declaration_no"],
+            version=2,
+            status="returned",
+            declared_value_cents=declaration["declared_value_cents"],
+        )
+        assert returned.status_code == 200 and returned.json()["applied"] is True
+        later = await send_callback(
+            client,
+            declaration["declaration_no"],
+            version=3,
+            status="released",
+            declared_value_cents=declaration["declared_value_cents"],
+        )
+        assert later.status_code == 200
+>       assert later.json()["applied"] is False
+E       assert True is False
+
+test_state_version.py:91: AssertionError
+____________________ test_same_submission_no_is_idempotent ____________________
+
+client = <httpx.AsyncClient object at 0x000001EA1FAFBE90>
+
+    async def test_same_submission_no_is_idempotent(client):
+        first = await create_declaration(client, "SUB-IDEM-001", value_cents=300_000)
+        assert first.status_code == 201, first.text
+        second = await create_declaration(client, "SUB-IDEM-001", value_cents=300_000)
+>       assert second.status_code == 200, second.text
+E       AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B2D548476C5","piece_count":1,"status":"submitted","idempotent_replay":false,"declarations":[{"declaration_no":"CLR-SUB-IDEM-001-0002-01","submission_no":"SUB-IDEM-001","order_no":"ORD-SUB-IDEM-001","batch_id":2,"region_code":"EAST","hs_code":"HS-0001","business_date":"2026-12-27","piece_no":1,"piece_count":1,"declared_value_cents":300000,"status":"submitted","version":1,"receipt_no":"CLR-REC-8B2D548476C5-01","expected_tax_cents":0,"platform_tax_cents":null,"tax_difference_cents":0,"supplement_due_at":null,"created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}]}
+E       assert 201 == 200
+E        +  where 201 = <Response [201 Created]>.status_code
+
+test_submission.py:27: AssertionError
+______________ test_over_value_order_splits_within_region_limit _______________
+
+client = <httpx.AsyncClient object at 0x000001EA1FAFBC50>
+
+    async def test_over_value_order_splits_within_region_limit(client):
+        total = 16_123_456
+        data = await must_create(
+            client,
+            "SUB-SPLIT-001",
+            value_cents=total,
+            region=REGION_SOUTH,
+        )
+>       assert data["piece_count"] >= 2
+E       assert 1 >= 2
+
+test_submission.py:46: AssertionError
+_______________ test_supplement_increments_declaration_version ________________
+
+client = <httpx.AsyncClient object at 0x000001EA1FAFB890>
+
+    async def test_supplement_increments_declaration_version(client):
+        declaration = await _inspecting(client, "SUP-VER-001")
+        before = await get_declaration(client, declaration["declaration_no"])
+        assert before["version"] == 2
+        response = await client.post(
+            f"/api/v1/declarations/{declaration['declaration_no']}/supplements",
+            json={"documents": ["invoice", "packing_list"]},
+            headers=clock_headers(),
+        )
+        assert response.status_code == 200, response.text
+        after = response.json()
+>       assert after["version"] == before["version"] + 1
+E       assert 2 == (2 + 1)
+
+test_supplements.py:61: AssertionError
+__________________ test_callback_tax_difference_is_recorded ___________________
+
+client = <httpx.AsyncClient object at 0x000001EA1FAF9FD0>
+
+    async def test_callback_tax_difference_is_recorded(client):
+        data = await must_create(
+            client, "TAX-DIFF-001", value_cents=123_456, hs_code=HS_RATE_3, region="NORTH"
+        )
+        declaration = data["declarations"][0]
+        response = await send_callback(
+            client,
+            declaration["declaration_no"],
+            version=2,
+            status="inspecting",
+            declared_value_cents=declaration["declared_value_cents"],
+            tax_cents=9_999,
+        )
+        assert response.status_code == 200 and response.json()["applied"] is True
+        current = await get_declaration(client, declaration["declaration_no"])
+        assert current["platform_tax_cents"] == 9_999
+        assert current["tax_difference_cents"] == 6_295
+        differences = await client.get(
+            "/api/v1/tax-differences", params={"declaration_no": declaration["declaration_no"]}
+        )
+        assert differences.status_code == 200, differences.text
+        rows = differences.json()
+>       assert len(rows) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+test_tax_reconciliation.py:48: AssertionError
+=========================== short test summary info ===========================
+FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
+FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
+FAILED test_state_version.py::test_returned_is_terminal - assert True is False
+FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
+FAILED test_submission.py::test_over_value_order_splits_within_region_limit
+FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
+FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
+======================== 7 failed, 25 passed in 13.01s ========================
+[run] verifier exit=1

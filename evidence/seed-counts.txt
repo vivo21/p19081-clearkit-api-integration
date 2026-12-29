@@ -1,0 +1,1 @@
+{"seed": 20261227, "regions": 6, "hs_codes": 200, "declarations": 1500, "callbacks": 4000}

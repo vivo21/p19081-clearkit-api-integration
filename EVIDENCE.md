@@ -183,6 +183,8 @@ FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
 7 failed, 25 passed in 10.99s
 ```
 
+`run.sh` 也从基线干净状态实跑，输出全文在 `evidence/run-sh-baseline.txt`：Python 3.13.18 从 `wheelhouse/` 离线安装（依赖已满足）、独立 PostgreSQL 17.6（自动回退 55433）、schema 重建、Alembic `0001_initial`、seed 输出 `6/200/1500/4000`、pnpm frozen-lockfile、32 例收集、`7 failed, 25 passed in 13.01s`、`[run] verifier exit=1`。原始 seed 行另存 `evidence/seed-counts.txt`。
+
 ### 4.3 参考解
 
 命令：
