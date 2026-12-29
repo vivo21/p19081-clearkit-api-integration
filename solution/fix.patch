@@ -82,7 +82,7 @@ index 866f00b..8046a5e 100644
  
  
 diff --git a/clearkit/api/app/routers/declarations.py b/clearkit/api/app/routers/declarations.py
-index 58e2bb7..0c7d880 100644
+index 5c27302..0c7d880 100644
 --- a/clearkit/api/app/routers/declarations.py
 +++ b/clearkit/api/app/routers/declarations.py
 @@ -14,7 +14,7 @@ from app.schemas import (
@@ -94,22 +94,21 @@ index 58e2bb7..0c7d880 100644
  
  router = APIRouter(prefix="/api/v1", tags=["申报"])
  
-@@ -79,6 +79,15 @@ async def add_supplement(
-     )
+@@ -80,12 +80,12 @@ async def add_supplement(
  
  
-+@router.post("/declarations/{declaration_no}/sync", response_model=DeclarationOut)
+ @router.post("/declarations/{declaration_no}/sync", response_model=DeclarationOut)
+-async def sync_declaration(
 +async def sync_receipt(
-+    declaration_no: str,
-+    request: Request,
-+    session: AsyncSession = Depends(get_session),
-+) -> DeclarationOut:
+     declaration_no: str,
+     request: Request,
+     session: AsyncSession = Depends(get_session),
+ ) -> DeclarationOut:
+-    return await core.sync_declaration(session, declaration_no, logical_now(request))
 +    return await sync.sync_declaration(session, declaration_no, logical_now(request))
-+
-+
+ 
+ 
  @router.get("/tax-differences", response_model=list[TaxDifferenceOut])
- async def tax_differences(
-     declaration_no: str | None = None,
 diff --git a/clearkit/api/app/routers/maintenance.py b/clearkit/api/app/routers/maintenance.py
 index 1c60173..e2e1cc3 100644
 --- a/clearkit/api/app/routers/maintenance.py
@@ -130,7 +129,7 @@ index 1c60173..e2e1cc3 100644
 -    return await core.reconcile(session, business_date)
 +    return await recon_service.build_report(session, business_date)
 diff --git a/clearkit/api/app/services/core.py b/clearkit/api/app/services/core.py
-index dd1a2ea..2ecb02e 100644
+index 27fc90c..2ecb02e 100644
 --- a/clearkit/api/app/services/core.py
 +++ b/clearkit/api/app/services/core.py
 @@ -1,8 +1,4 @@
@@ -216,12 +215,12 @@ index dd1a2ea..2ecb02e 100644
  
 -    # 初始实现：未校验 X-ClearKit-Signature。
      applied = False
--    if declaration.status in TERMINAL_BASELINE:
--        outcome = "terminal_state"
--    elif payload.version < declaration.version:
+-    if payload.version < declaration.version:
 -        outcome = "stale_version"
 -    elif payload.version == declaration.version:
 -        outcome = "duplicate_version"
+-    elif declaration.status in TERMINAL_BASELINE:
+-        outcome = "terminal_state"
 -    elif not _transition_allowed(declaration.status, payload.status):
 -        outcome = "invalid_transition"
 -    else:
@@ -255,7 +254,80 @@ index dd1a2ea..2ecb02e 100644
      event = CallbackEvent(
          event_id=payload.event_id,
          declaration_no=declaration.declaration_no,
-@@ -559,24 +544,7 @@ async def supplement_declaration(
+@@ -540,72 +525,6 @@ async def get_callback_event(session: AsyncSession, event_id: str) -> CallbackEv
+     return CallbackEventOut.model_validate(event)
+ 
+ 
+-async def sync_declaration(
+-    session: AsyncSession, declaration_no: str, now: dt.datetime
+-) -> DeclarationOut:
+-    now = as_utc(now)
+-    declaration = (
+-        await session.execute(
+-            select(Declaration).where(Declaration.declaration_no == declaration_no)
+-        )
+-    ).scalar_one_or_none()
+-    if declaration is None:
+-        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "申报单不存在"})
+-    try:
+-        async with httpx.AsyncClient(
+-            base_url=settings.platform_url, timeout=settings.platform_timeout_seconds
+-        ) as client:
+-            response = await client.get(f"/v1/declarations/{declaration_no}")
+-    except httpx.HTTPError as exc:
+-        raise HTTPException(
+-            status_code=502,
+-            detail={"code": "platform_unavailable", "message": f"清关平台暂不可用：{exc}"},
+-        ) from exc
+-    if response.status_code == 404:
+-        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "平台没有该申报单"})
+-    if response.status_code >= 400:
+-        raise HTTPException(
+-            status_code=502,
+-            detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
+-        )
+-    data = response.json()
+-    version = int(data.get("version", 1))
+-    target_status = str(data.get("status", "submitted"))
+-    if target_status not in STATUS_VALUES:
+-        raise HTTPException(
+-            status_code=502,
+-            detail={"code": "platform_bad_receipt", "message": "平台回执状态非法"},
+-        )
+-    applied = False
+-    if version < declaration.version:
+-        outcome = "stale_version"
+-    elif version == declaration.version:
+-        outcome = "duplicate_version"
+-    elif declaration.status in TERMINAL_BASELINE:
+-        outcome = "terminal_state"
+-    elif not _transition_allowed(declaration.status, target_status):
+-        outcome = "invalid_transition"
+-    else:
+-        applied = True
+-        hs = await session.get(HsCode, declaration.hs_code)
+-        if hs is None:
+-            raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
+-        declaration.status = target_status
+-        declaration.version = version
+-        declaration.updated_at = now
+-        expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
+-        declaration.expected_tax_cents = expected
+-        declaration.platform_tax_cents = int(data.get("tax_cents", expected))
+-        declaration.tax_difference_cents = declaration.platform_tax_cents - expected
+-        if target_status == "inspecting" and data.get("supplement_due_at"):
+-            declaration.supplement_due_at = as_utc(
+-                dt.datetime.fromisoformat(data["supplement_due_at"])
+-            )
+-    await session.commit()
+-    await session.refresh(declaration)
+-    return DeclarationOut.model_validate(declaration)
+-
+-
+ async def supplement_declaration(
+     session: AsyncSession,
+     declaration_no: str,
+@@ -625,24 +544,7 @@ async def supplement_declaration(
              status_code=409,
              detail={"code": "invalid_state", "message": "只有查验中的申报单可以补资料"},
          )
@@ -452,7 +524,7 @@ index 0000000..b20f958
 +    return amounts
 diff --git a/clearkit/api/app/services/state_machine.py b/clearkit/api/app/services/state_machine.py
 new file mode 100644
-index 0000000..baf29e7
+index 0000000..f0bf895
 --- /dev/null
 +++ b/clearkit/api/app/services/state_machine.py
 @@ -0,0 +1,24 @@
@@ -471,12 +543,12 @@ index 0000000..baf29e7
 +
 +
 +def decide(current_status: str, current_version: int, new_status: str, new_version: int) -> str:
-+    if current_status in TERMINAL_STATES:
-+        return "terminal_state"
 +    if new_version < current_version:
 +        return "stale_version"
 +    if new_version == current_version:
 +        return "duplicate_version"
++    if current_status in TERMINAL_STATES:
++        return "terminal_state"
 +    if new_status not in ALLOWED_TRANSITIONS.get(current_status, frozenset()):
 +        return "invalid_transition"
 +    return "applied"
