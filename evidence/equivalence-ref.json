@@ -29,6 +29,16 @@
       "submission_no": "EQ-003",
       "tax_difference_cents": 0,
       "version": 3
+    },
+    {
+      "declaration_no": "CLR-EQ-004-0004-01",
+      "declared_value_cents": 500000,
+      "expected_tax_cents": 0,
+      "platform_tax_cents": 0,
+      "status": "returned",
+      "submission_no": "EQ-004",
+      "tax_difference_cents": 0,
+      "version": 2
     }
   ],
   "tax_differences": [
@@ -44,5 +54,67 @@
   "tax_quote": {
     "tax_cents": 3704,
     "tax_rate_bp": 300
+  },
+  "terminal_acks": {
+    "rejected": [
+      {
+        "applied": false,
+        "reason": "stale_version",
+        "status": "inspecting",
+        "version": 1
+      },
+      {
+        "applied": false,
+        "reason": "duplicate_version",
+        "status": "released",
+        "version": 2
+      },
+      {
+        "applied": false,
+        "reason": "terminal_state",
+        "status": "released",
+        "version": 4
+      }
+    ],
+    "released": [
+      {
+        "applied": false,
+        "reason": "stale_version",
+        "status": "inspecting",
+        "version": 1
+      },
+      {
+        "applied": false,
+        "reason": "duplicate_version",
+        "status": "released",
+        "version": 3
+      },
+      {
+        "applied": false,
+        "reason": "terminal_state",
+        "status": "inspecting",
+        "version": 4
+      }
+    ],
+    "returned": [
+      {
+        "applied": false,
+        "reason": "stale_version",
+        "status": "inspecting",
+        "version": 1
+      },
+      {
+        "applied": false,
+        "reason": "duplicate_version",
+        "status": "released",
+        "version": 2
+      },
+      {
+        "applied": false,
+        "reason": "terminal_state",
+        "status": "released",
+        "version": 3
+      }
+    ]
   }
 }

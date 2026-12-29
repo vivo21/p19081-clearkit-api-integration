@@ -1,0 +1,28 @@
+..FFF.                                                                   [100%]
+================================== FAILURES ===================================
+__________________________ test_rejected_is_terminal __________________________
+test_state_version.py:80: in test_rejected_is_terminal
+    assert stale.json()["reason"] == "stale_version"
+E   AssertionError: assert 'terminal_state' == 'stale_version'
+E     
+E     - stale_version
+E     + terminal_state
+__________________________ test_returned_is_terminal __________________________
+test_state_version.py:132: in test_returned_is_terminal
+    assert stale.json()["reason"] == "stale_version"
+E   AssertionError: assert 'terminal_state' == 'stale_version'
+E     
+E     - stale_version
+E     + terminal_state
+______________ test_old_version_callback_does_not_rollback_state ______________
+test_state_version.py:179: in test_old_version_callback_does_not_rollback_state
+    assert stale.json()["reason"] == "stale_version"
+E   AssertionError: assert 'terminal_state' == 'stale_version'
+E     
+E     - stale_version
+E     + terminal_state
+=========================== short test summary info ===========================
+FAILED test_state_version.py::test_rejected_is_terminal - AssertionError: ass...
+FAILED test_state_version.py::test_returned_is_terminal - AssertionError: ass...
+FAILED test_state_version.py::test_old_version_callback_does_not_rollback_state
+3 failed, 3 passed in 1.54s

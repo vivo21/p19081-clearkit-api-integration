@@ -1,40 +1,35 @@
 # EVIDENCE · 实际运行、原始输出与截图证据
 
-> 所有输出均来自本机真实运行，未做预期值替写。原始文本在 `evidence/`；本文件内联关键的版本、数量、测试输出全文与截图哈希，便于匿名审核不下载附件也能核对。受审 commit、最终分支 SHA 与交接状态在 `delivery.json` / `selfcheck.md`。
+> 本轮为第 2 轮修复后的证据，覆盖第 1 轮审查缺陷 1–5。所有输出均来自本机真实运行；原始文本在 `evidence/`。受审 commit、最终分支 SHA 与交接状态在 `delivery.json` / `selfcheck.md`。
 
 ## 1. 结论摘要
 
 | 变体 | 结果 | 原始输出 |
 |---|---|---|
-| 基线初始 workspace（28 文件） | 7 failed, 25 passed | `evidence/01-baseline-pytest.txt` |
+| 基线初始 workspace（review-p19081，28 文件） | 7 failed, 25 passed | `evidence/01-baseline-pytest.txt` |
 | 参考解 `solution-ref`（38 文件） | 32 passed | `evidence/02-solution-pytest.txt` |
 | 第二正确实现 `alt-ref`（38 文件） | 32 passed | `evidence/03-alt-pytest.txt` |
-| 规避一：无服务端幂等 | 1 failed, 31 passed（唯一失败 `test_same_submission_no_is_idempotent`） | `evidence/evasion/evasion-1-pytest.txt` |
-| 规避二：跳过回执验签 | 1 failed, 31 passed（唯一失败 `test_tampered_callback_is_rejected_401`） | `evidence/evasion/evasion-2-pytest.txt` |
-| 规避三：向下截断拆单 | 1 failed, 31 passed（唯一失败 `test_over_value_order_splits_within_region_limit`） | `evidence/evasion/evasion-3-pytest.txt` |
+| 规避一：无服务端幂等 | 1 failed, 31 passed（仅 `test_same_submission_no_is_idempotent`） | `evidence/evasion/evasion-1-pytest.txt` |
+| 规避二：跳过回执验签 | 1 failed, 31 passed（仅 `test_tampered_callback_is_rejected_401`） | `evidence/evasion/evasion-2-pytest.txt` |
+| 规避三：向下截断拆单 | 1 failed, 31 passed（仅 `test_over_value_order_splits_within_region_limit`） | `evidence/evasion/evasion-3-pytest.txt` |
 
-基线失败按组：申报提交 2/6、回执验签 1/6、状态版本 1/6、补资料 1/4、税费对账 1/4、熔断回归 1/6，合计 7 个失败；与竞标原文的逐组基线一致。页面 E2E 在基线也通过（属于第 6 组中其余 5 个通过项之一）。
+基线失败按组仍为：申报提交 2/6、回执验签 1/6、状态版本 1/6、补资料 1/4、税费对账 1/4、熔断回归 1/6，合计 7 个失败。第 2 轮把基线轮询补齐后，熔断回归组的 1 个失败变为页面详情动作：基线缺少「同步回执」「补资料并重提」两个详情按钮，其余 5 个通过。竞标原文只约定逐组 1/6 失败数量，仍为 7 个定向失败。
+
+第 2 轮五项缺陷的前后回归：
+
+| 缺陷 | 修复前 | 修复后 | 完整日志 |
+|---|---|---|---|
+| 1 终态低/同版本 reason | 旧参考解在新状态测试上 3 failed, 3 passed：`rejected`、`returned`、`released` 的 stale 断言均得到 `terminal_state` | 参考解新 32 例 32 passed；等价性脚本三终态低/同/高 reason 逐项一致 | `evidence/round2/defect1-before-pytest.txt`、`defect1-after-pytest.txt` |
+| 2 未定义业务错误码 | 旧 2 例在只改未成文 code 的合规实现上 2 failed | 新 32 例在合规错误码变体上 32 passed | `evidence/round2/defect2-before-pytest.txt`、`defect2-after-pytest.txt` |
+| 3 内部 CSS 类名 | 旧 UI 例在只改 `status`→`badge` 类名的合规实现上 1 failed | 新 32 例在同变体上 32 passed | `evidence/round2/defect3-before-pytest.txt`、`defect3-after-pytest.txt` |
+| 4 三个详情按钮未测 | 旧 32 例在按钮 onClick 全空转的实现上 32 passed（漏放） | 新 32 例在同一空转变体上 1 failed, 31 passed（UI 例失败） | `evidence/round2/defect4-before-pytest.txt`、`defect4-after-pytest.txt` |
+| 5 文档引用远程不存在的 main | 旧 EVIDENCE 的基线命令为 `git checkout main` | 命令改为 `git checkout review-p19081`；README 不再把 main 列为基线分支 | 本文件、`README.md`、§7 |
 
 ## 2. 环境与版本原始输出
-
-命令（Git Bash 语义；本机二进制为实际路径）：
-
-```bash
-"$VENV_PY" -c "import sys,importlib.metadata as m;print('Python '+sys.version.split()[0]);[print(n,m.version(n)) for n in ['fastapi','sqlalchemy','pydantic','asyncpg','alembic','httpx','pytest','pytest-asyncio','playwright','uvicorn','starlette']]"
-"$NODE" --version
-"$NODE" "$PNPM" --version
-"$PSQL" --version
-"$POSTGRES" --version
-git rev-parse --abbrev-ref HEAD
-git rev-parse HEAD
-```
 
 `evidence/versions.txt` 全文：
 
 ```text
-=== git ===
-solution-ref
-5361bd9917754a236c43a5b8950afa1dd0292564
 === python ===
 Python 3.13.18
 fastapi 0.115.14
@@ -59,23 +54,13 @@ postgres (PostgreSQL) 17.6
 159.0.4402.78
 ```
 
-注：版本文件里的 git SHA 是取证当时 `solution-ref` 的代码分支点；最终受审分支与最终 SHA 由 `delivery.json`/`selfcheck.md` 给出。
+版本文件只列运行时与实测依赖版本；最终受审分支与 commit SHA 由 `delivery.json` / `selfcheck.md` 给出。
 
-## 3. 文件数量与用例数量原始输出
-
-命令：
-
-```bash
-git ls-tree -r --name-only <branch> -- clearkit | wc -l
-# verifier 文件数 = find verifier -maxdepth 1 -type f
-# verifier 用例数 = grep -c '^async def test_\|^def test_' verifier/test_*.py
-```
-
-`evidence/source-counts.txt` 全文：
+## 3. 文件与用例数量原始输出
 
 ```text
 === tracked clearkit files per branch ===
-main 28
+review-p19081 28
 solution-ref 38
 alt-ref 38
 evade-1-no-idempotency 38
@@ -104,11 +89,11 @@ test_ui_e2e.py 1
 total 32
 ```
 
-分组口径：申报提交 `test_submission.py` 6；回执 `test_callbacks.py` 6；状态版本 `test_state_version.py` 6；补资料 `test_supplements.py` 4；税费对账 `test_tax_reconciliation.py` 4；熔断回归 `test_resilience_regression.py` 5 + `test_ui_e2e.py` 1 = 6。
+`verifier` 仍为 10 文件 32 个 pytest 用例；第 2 轮只在原用例内增加断言与页面动作，不增加用例数，保持竞标承诺的 32 例与 6/6/6/4/4/6 分组。
 
 ## 4. 运行命令与原始输出
 
-### 4.1 固定环境变量（不含任何平台凭证）
+### 4.1 固定环境变量（不含平台凭证）
 
 ```bash
 export CLEARKIT_TEST_DSN="$(tr -d '\r\n' < .local/pg_dsn.txt)"
@@ -120,14 +105,14 @@ export NODE=/path/to/node-22.23.4/node.exe
 export EDGE_PATH=/path/to/msedge.exe
 ```
 
-清关模拟器由 verifier 自动在 127.0.0.1:8228 启动；每个用例 `POST /__admin/reset`。数据库用 `scripts/dev_pg.py` 建独立集群，本次因 5433 被其他 PostgreSQL 占用自动选到 55433（`.local/pg_port.txt`、`.local/pg_dsn.txt`），**不打印、不提交口令**。
+清关模拟器由 verifier 在 127.0.0.1:8228 自动启动；每个用例重建表并灌入 6 关区与 200 编码。数据库由 `scripts/dev_pg.py` 启独立 PostgreSQL 17.6；构建机 5433 被占用时自动回退 55433 并写入 `.local/pg_port.txt`，不读取机器默认口令。
 
 ### 4.2 基线初始 workspace
 
-命令：
+命令（匿名 clone 后基线分支就是 `review-p19081`；本地没有远程 `main`）：
 
 ```bash
-git checkout main
+git checkout review-p19081
 cd verifier
 "$VENV_PY" -m pytest -q --tb=short --color=no
 ```
@@ -135,32 +120,26 @@ cd verifier
 `evidence/01-baseline-pytest.txt` 全文：
 
 ```text
-.F.......F....F...FF.....F..F...                                         [100%]
+.F............F...FF.....F..F..F                                         [100%]
 ================================== FAILURES ===================================
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 test_callbacks.py:46: in test_tampered_callback_is_rejected_401
     assert response.status_code == 401, response.text
-E   AssertionError: {"event_id":"EVT--001-0001-01-V2-cb9cf7ea","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-3cbdaf34","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E   assert 200 == 401
 E    +  where 200 = <Response [200 OK]>.status_code
-__________________ test_lost_callback_is_repaired_by_polling __________________
-test_resilience_regression.py:80: in test_lost_callback_is_repaired_by_polling
-    assert response.status_code == 200, response.text
-E   AssertionError: {"detail":"Not Found"}
-E   assert 404 == 200
-E    +  where 404 = <Response [404 Not Found]>.status_code
 __________________________ test_returned_is_terminal __________________________
-test_state_version.py:91: in test_returned_is_terminal
-    assert later.json()["applied"] is False
+test_state_version.py:119: in test_returned_is_terminal
+    assert higher.json()["applied"] is False
 E   assert True is False
 ____________________ test_same_submission_no_is_idempotent ____________________
-test_submission.py:27: in test_same_submission_no_is_idempotent
+test_submission.py:28: in test_same_submission_no_is_idempotent
     assert second.status_code == 200, second.text
 E   AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B2D548476C5","piece_count":1,"status":"submitted","idempotent_replay":false,"declarations":[{"declaration_no":"CLR-SUB-IDEM-001-0002-01","submission_no":"SUB-IDEM-001","order_no":"ORD-SUB-IDEM-001","batch_id":2,"region_code":"EAST","hs_code":"HS-0001","business_date":"2026-12-27","piece_no":1,"piece_count":1,"declared_value_cents":300000,"status":"submitted","version":1,"receipt_no":"CLR-REC-8B2D548476C5-01","expected_tax_cents":0,"platform_tax_cents":null,"tax_difference_cents":0,"supplement_due_at":null,"created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}]}
 E   assert 201 == 200
 E    +  where 201 = <Response [201 Created]>.status_code
 ______________ test_over_value_order_splits_within_region_limit _______________
-test_submission.py:46: in test_over_value_order_splits_within_region_limit
+test_submission.py:47: in test_over_value_order_splits_within_region_limit
     assert data["piece_count"] >= 2
 E   assert 1 >= 2
 _______________ test_supplement_increments_declaration_version ________________
@@ -172,93 +151,96 @@ test_tax_reconciliation.py:48: in test_callback_tax_difference_is_recorded
     assert len(rows) == 1
 E   assert 0 == 1
 E    +  where 0 = len([])
+____________________ test_page_declaration_and_status_flow ____________________
+test_ui_e2e.py:258: in test_page_declaration_and_status_flow
+    await page.get_by_role("button", name="同步回执").click(timeout=5000)
+..\.venv\Lib\site-packages\playwright\async_api\_generated.py:15455: in click
+    await self._impl_obj.click(
+..\.venv\Lib\site-packages\playwright\_impl\_locator.py:160: in click
+    return await self._frame.click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\playwright\_impl\_frame.py:488: in click
+    await self._channel.send("click", locals_to_params(locals()))
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:61: in send
+    return await self._connection.wrap_api_call(
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:528: in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 5000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("button", name="同步回执")
 =========================== short test summary info ===========================
 FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
-FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
 FAILED test_state_version.py::test_returned_is_terminal - assert True is False
 FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
 FAILED test_submission.py::test_over_value_order_splits_within_region_limit
 FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
 FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
-7 failed, 25 passed in 10.99s
+FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
+7 failed, 25 passed in 17.77s
 ```
 
-`run.sh` 也从基线干净状态实跑，输出全文在 `evidence/run-sh-baseline.txt`：Python 3.13.18 从 `wheelhouse/` 离线安装（依赖已满足）、独立 PostgreSQL 17.6（自动回退 55433）、schema 重建、Alembic `0001_initial`、seed 输出 `6/200/1500/4000`、pnpm frozen-lockfile、32 例收集、`7 failed, 25 passed in 13.01s`、`[run] verifier exit=1`。原始 seed 行另存 `evidence/seed-counts.txt`。
+`run.sh` 基线完整输出（`evidence/run-sh-baseline.txt`）：`7 failed, 25 passed in 17.47s；[run] verifier exit=1（完整日志见 evidence/run-sh-baseline.txt）`
 
 ### 4.3 参考解
 
-命令：
-
-```bash
-git checkout solution-ref
-cd verifier
-"$VENV_PY" -m pytest -q --tb=short --color=no
-```
+命令：`git checkout solution-ref; cd verifier; "$VENV_PY" -m pytest -q --tb=short --color=no`
 
 `evidence/02-solution-pytest.txt` 全文：
 
 ```text
 ................................                                         [100%]
-32 passed in 11.85s
+32 passed in 13.80s
 ```
 
 ### 4.4 第二正确实现
 
-命令：
-
-```bash
-git checkout alt-ref
-cd verifier
-"$VENV_PY" -m pytest -q --tb=short --color=no
-```
+命令：`git checkout alt-ref; cd verifier; "$VENV_PY" -m pytest -q --tb=short --color=no`
 
 `evidence/03-alt-pytest.txt` 全文：
 
 ```text
 ................................                                         [100%]
-32 passed in 11.05s
+32 passed in 12.57s
 ```
 
-第二实现与参考解的差异：`alt/fix.patch` 将拆单改为「向上取整份数后均分」，状态判定用 `(current, target)` 配对表，落库用 `UPDATE ... WHERE version < new_version AND status NOT IN (terminal)` 条件更新；参考解用逐条判断和 ORM 赋值。两者都通过 32 例，说明 verifier 不绑定内部函数名/实现路径。
+第二实现与参考解差异：`alt/fix.patch` 采用向上取整后均分拆单、`(current,target)` 配对表状态判定和 `UPDATE ... WHERE version < new_version AND status NOT IN (terminal)` 条件更新；参考解采用逐条判定和 ORM 赋值。两者都通过 32 例。
 
-#### 4.4.1 两实现同一批回执的逐行等价
+### 4.5 第 2 轮五项缺陷回归原始输出
 
-等价性脚本 `scripts/equivalence_check.py` 在同一个种子元数据上跑同一条回执序列：一张 123456 分、3% 税率的申报先收 v2 查验（税费 9999 分）再收 v3 放行（税费 3704 分）；一张 500000 分申报收 v2 拒绝后再收 v4 放行；一张 500000 分申报收 v2 查验、v3 放行后重放 v2 查验。对 `solution-ref` 与 `alt-ref` 分别运行并把对外可观测字段写成 JSON，再用 `diff -u` 比较：
+第 2 轮在 `evidence/round2/` 保存了修复前/修复后完整原始输出；摘要见 §1。每份日志均来自独立运行，具体测试命令与输出全文在文件本身。以下为关键尾行：
 
-```bash
-# 在 solution-ref 与 alt-ref 分支分别执行（模拟器在 127.0.0.1:8228）
-python scripts/equivalence_check.py evidence/equivalence-ref.json   # solution-ref
-python scripts/equivalence_check.py evidence/equivalence-alt.json   # alt-ref
-diff -u evidence/equivalence-ref.json evidence/equivalence-alt.json
+```text
+defect1-before: 3 failed, 3 passed in 1.54s   (旧参考解的 rejected/returned/released terminal stale 均为 terminal_state)
+defect1-after : 32 passed in 13.80s
+defect2-before: 2 failed in 0.67s              (合规错误码改名被旧断言误杀)
+defect2-after : 32 passed in 13.34s
+defect3-before: 1 failed in 20.83s             (.status-released 等待超时)
+defect3-after : 32 passed in 13.65s
+defect4-before: 32 passed in 12.70s            (旧 verifier 漏放按钮空转)
+defect4-after : 1 failed, 31 passed in 17.67s  (新 verifier 拦住按钮空转)
 ```
 
-实际结果：`equivalence-solution.json` 与 `equivalence-alt.json` 字节相同，`diff` 无输出、exit 0，`equivalence-diff.txt` 记 `JSON equality: equal=True`。结果包含：三张申报单的 `status/version/declared_value_cents/expected_tax_cents/platform_tax_cents/tax_difference_cents` 一致（依次 `released/v3`、`rejected/v2`、`released/v3`）；税费差异表唯一一行 `expected_tax_cents=3704`、`callback_tax_cents=9999`、`difference_cents=6295` 逐字段一致；`tax/quote` 为 `rate_bp=300, tax_cents=3704`。
+完整附录见本文 §6.12。
 
-### 4.5 规避一：不做服务端幂等
+### 4.6 三个规避的 pytest 原始输出
 
-命令：`git checkout evade-1-no-idempotency; cd verifier; "$VENV_PY" -m pytest -q --tb=short --color=no`
-
-`evidence/evasion/evasion-1-pytest.txt` 全文：
+规避一 `evidence/evasion/evasion-1-pytest.txt`：
 
 ```text
 ..................F.............                                         [100%]
 ================================== FAILURES ===================================
 ____________________ test_same_submission_no_is_idempotent ____________________
-test_submission.py:27: in test_same_submission_no_is_idempotent
+test_submission.py:28: in test_same_submission_no_is_idempotent
     assert second.status_code == 200, second.text
 E   AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B2D548476C5","piece_count":1,"status":"submitted","idempotent_replay":false,"declarations":[{"declaration_no":"CLR-SUB-IDEM-001-0002-01","submission_no":"SUB-IDEM-001","order_no":"ORD-SUB-IDEM-001","batch_id":2,"region_code":"EAST","hs_code":"HS-0001","business_date":"2026-12-27","piece_no":1,"piece_count":1,"declared_value_cents":300000,"status":"submitted","version":1,"receipt_no":"CLR-REC-8B2D548476C5-01","expected_tax_cents":0,"platform_tax_cents":null,"tax_difference_cents":0,"supplement_due_at":null,"created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}]}
 E   assert 201 == 200
 E    +  where 201 = <Response [201 Created]>.status_code
 =========================== short test summary info ===========================
 FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
-1 failed, 31 passed in 11.39s
+1 failed, 31 passed in 27.91s
 ```
 
-### 4.6 规避二：跳过验签
-
-命令：`git checkout evade-2-no-signature; cd verifier; "$VENV_PY" -m pytest -q --tb=short --color=no`
-
-`evidence/evasion/evasion-2-pytest.txt` 全文：
+规避二 `evidence/evasion/evasion-2-pytest.txt`：
 
 ```text
 .F..............................                                         [100%]
@@ -266,44 +248,66 @@ FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 test_callbacks.py:46: in test_tampered_callback_is_rejected_401
     assert response.status_code == 401, response.text
-E   AssertionError: {"event_id":"EVT--001-0001-01-V2-912da7bd","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-8da83b20","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E   assert 200 == 401
 E    +  where 200 = <Response [200 OK]>.status_code
 =========================== short test summary info ===========================
 FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
-1 failed, 31 passed in 11.13s
+1 failed, 31 passed in 12.06s
 ```
 
-### 4.7 规避三：向下截断拆单
-
-命令：`git checkout evade-3-truncated-split; cd verifier; "$VENV_PY" -m pytest -q --tb=short --color=no`
-
-`evidence/evasion/evasion-3-pytest.txt` 全文：
+规避三 `evidence/evasion/evasion-3-pytest.txt`：
 
 ```text
 ...................F............                                         [100%]
 ================================== FAILURES ===================================
 ______________ test_over_value_order_splits_within_region_limit _______________
-test_submission.py:48: in test_over_value_order_splits_within_region_limit
+test_submission.py:49: in test_over_value_order_splits_within_region_limit
     assert all(piece["declared_value_cents"] <= 7_000_000 for piece in data["declarations"])
 E   assert False
-E    +  where False = all(<generator object test_over_value_order_splits_within_region_limit.<locals>.<genexpr> at 0x00000133B355F510>)
+E    +  where False = all(<generator object test_over_value_order_splits_within_region_limit.<locals>.<genexpr> at 0x00000265B30BB2A0>)
 =========================== short test summary info ===========================
-FAILED test_submission.py::test_over_value_order_splits_within_region_limit - ...
-1 failed, 31 passed in 11.20s
+FAILED test_submission.py::test_over_value_order_splits_within_region_limit
+1 failed, 31 passed in 12.39s
 ```
+
+### 4.7 等价性：同一批回执下两实现逐字段一致
+
+`scripts/equivalence_check.py` 对两张 500000 分单、一张 123456 分 3% 税单和一张 500000 分单执行同一组回执：v2 查验/税费 9999、v3 放行/税费 3704，以及 released、rejected、returned 三种终态后的新 event/nonce 低/同/高版本回执。两份 JSON 字节一致、`diff` 无输出、`equal=True`；税费差异行 `3704/9999/6295` 逐字段一致；终态 low/same/high reason 依次为 `stale_version` / `duplicate_version` / `terminal_state`。
+
+```text
+JSON equal: True
+declarations:
+  EQ-001 released v3 expected_tax=3704 platform_tax=3704 tax_diff=0
+  EQ-002 rejected v2 expected_tax=0 platform_tax=0 tax_diff=0
+  EQ-003 released v3 expected_tax=0 platform_tax=0 tax_diff=0
+  EQ-004 returned v2 expected_tax=0 platform_tax=0 tax_diff=0
+  released v1 inspecting: applied=False reason=stale_version
+  released v3 released: applied=False reason=duplicate_version
+  released v4 inspecting: applied=False reason=terminal_state
+  rejected v1 inspecting: applied=False reason=stale_version
+  rejected v2 released: applied=False reason=duplicate_version
+  rejected v4 released: applied=False reason=terminal_state
+  returned v1 inspecting: applied=False reason=stale_version
+  returned v2 released: applied=False reason=duplicate_version
+  returned v3 released: applied=False reason=terminal_state
+tax_differences: [{"business_date": "2026-12-27", "callback_tax_cents": 9999, "declaration_no": "CLR-EQ-001-0001-01", "difference_cents": 6295, "event_id": "EQ-EVT-1", "expected_tax_cents": 3704}]
+```
+
+原始 JSON：`evidence/equivalence-ref.json`、`evidence/equivalence-alt.json`、`evidence/equivalence-diff.txt`。
 
 ## 5. 测试有效性、边界与独立 oracle
 
-- 基线和三个规避补丁是反事实验证：新测试在对应缺陷存在时确实失败，且在参考解上全过；不是实现自己生成快照。参考解 32 例、第二实现 32 例、基线 7 个定向失败，三者互相独立。
-- 税费用独立字面 oracle：`123456 × 300bp = 3703.68 分 → 3704`（`test_tax_quote_matches_rate_table`）。回执税费 9999 分对 3704 分，差异 6295 分（`test_callback_tax_difference_is_recorded`）。
-- 拆单 oracle：`16,123,456 分 / 7,000,000` 向上取整为 3 份，每份 ≤ 7,000,000，合计守恒；参考解为 `7000000, 7000000, 2123456`，替代实现均分 3 份也过（测试只断言每份上限与合计，不绑定分配算法）。
-- 合法边界覆盖：空/缺失商品编码、受限关区、非正值由 Pydantic/领域校验拒绝；429 退避（实测耗时 ≥0.8s，平台调用 2 次）；5 次连续 500 打开熔断、20 秒内 503 且调用计数不增、70 秒后恢复；旧版本发布回执不回退；在 `released` 后收到 v2 检查不被回滚；`returned` 终态后高版本不生效；重复 event 幂等；nonce 重放 401；时间窗 401；原始 body 含换行/缩进逐字节留档；补资料版本 v2→v3；超时 sweep 转 rejected；日终三类差异各 1 条且计数=明细长度。
-- 独立模拟器：`simulator/app.py` 全程真实 HTTP 回环调用；`test_ui_e2e.py` 真实启动 uvicorn + vite preview + Edge，不用 mock 浏览器。
+- 基线、三个规避和四个合规/不完整变体是双向验证：修复前能被旧测试漏放或误杀；修复后新断言能拦住空转按钮、拒绝旧实现，并让仅改未成文错误码或 CSS 类名的合规实现通过。
+- 独立字面 oracle：`123456 × 300bp = 3703.68 分 → 3704`；回执税费 9999 分 → 差异 6295 分；`16,123,456 / 7,000,000` 拆 3 份且每份 ≤7,000,000、合计守恒（测试不绑定参考解的分配策略）。
+- 边界：空/缺失商品编码、受限关区、非正值、金额恰好为限额整数倍、税费半分边界、同号不同内容 409、8 并发同 submission_no、300 秒时间窗边界、301 秒超窗、nonce 重放、重复 event、原始 body 逐字节归档、终态低/同/高版本 reason、拒绝后高版本、补资料缺件/版本递增/到期 `<= now`、日终三类差异、429 退避、5 次失败熔断 60 秒、熔断期不打平台、丢回执轮询、同步失败反馈、三个详情按钮成功动作。
+- 第 1 轮审查的 12 条独立边界：参考解修复前 2 failed（终态低/同版本），修复后 32/32；其中 released/rejected/returned 三终态低/同/高共 9 个分支已写入现有 32 例中的三个状态测试函数，不增加用例总数。
+- verifier 对错误包只硬性要求 TASK 已规定的 `platform_circuit_open`、`invalid_state`、`missing_documents`；业务错误码与 CSS 类名不再作为隐式契约。
+- 真实浏览器：`test_ui_e2e.py` 启动 uvicorn + vite preview + Edge，填写并提交表单，使用公开可见文本/按钮角色，点击「同步回执」（含浏览器拦截 500 的失败反馈）、「提交这张草稿」、「补资料并重提」，并断言后端状态与页面可见状态/版本。
 
 ## 6. UI 截图、DOM 断言与哈希
 
-命令（参考解分支，先 seed 1500；详情见 `scripts/capture_screenshots.mjs`）：
+命令（参考解，先 seed 1500）：
 
 ```bash
 "$NODE" scripts/capture_screenshots.mjs
@@ -312,36 +316,177 @@ FAILED test_submission.py::test_over_value_order_splits_within_region_limit - ..
 原始输出：
 
 ```text
-captured 7 screenshots; all sha256 values unique
+captured 10 screenshots; all sha256 values unique
 ```
 
-manifest（`evidence/screenshots/manifest.json`）记录的 7 张均为 1440×900、`assertion_ok=true`、sha256 互异：
+`evidence/screenshots/manifest.json` 记录 10 张 1440×900、`assertion_ok=true`、sha256 互异：
 
 | 文件 | 字节 | sha256 | DOM 断言 |
 |---|---:|---|---|
-| 01-main-list.png | 303274 | 4ff873e54d271463197c35935b023dfe3a1c5493c4c5351ab0c53af2a637d15c | 标题、固定 seed、1500 条台账、已放行/查验中中文状态、刷新入口 |
-| 02-filter-released.png | 303022 | eb13abeb527e52e1b924a9b6ddc0b1b3feb8f0e04fb3a97e4e40f3557ad89d25 | 状态/关区筛选值、服务端口径 192 条、首行种子申报、已放行标签 |
-| 03-create-form.png | 302198 | e5348220c4c59aa2571b077a1e5e8cd8eb4bf749559572e207024fd09b5d8c25 | 申报号/订单号/中州关区/HS-0002/90000.00 元/2026-12-27 保留在表单 |
-| 04-split-success.png | 319498 | b767f9997c6aafbd95c9ddacc66a84dfe3b21c3bb7faaf5f50fa3ce2de17b874 | 服务端 3 份、每份 ≤40000 元、合计 90000 元、页面「已自动拆为 3 份」、3 行明细 |
-| 05-detail-inspecting.png | 350218 | f506e6efcc85955b161d43ec9f5ac8111da160213e59aaaeb234f9f690e95289 | 第 2 版、查验中、税费差异 12.34 元、补资料截止 2026/12/31、补资料入口 |
-| 06-restricted-error.png | 330822 | 39e959d2ab62f4535ace6014bc7f0ff9eda4bd5a598ab07de67d9181f2f8c772 | 受限中文错误、申报号/北岭关区/HS-0001 表单值保留 |
-| 07-released-status.png | 317326 | 37238e36a93972a7c8c2b911e138e1d3a359e9e66e8db1cf4baf93748f471b5c | 已放行、第 3 版、原受理号、台账中文标签 |
+| 01-main-list.png | 303274 | 4ff873e54d271463197c35935b023dfe3a1c5493c4c5351ab0c53af2a637d15c | 5 条，assertion_ok=True |
+| 02-filter-released.png | 303022 | eb13abeb527e52e1b924a9b6ddc0b1b3feb8f0e04fb3a97e4e40f3557ad89d25 | 4 条，assertion_ok=True |
+| 03-create-form.png | 302196 | 8340b02b274d47e0dbf0d6855470dfa5701049a4b9e8dc98b336d747a5167873 | 6 条，assertion_ok=True |
+| 04-split-success.png | 319498 | b767f9997c6aafbd95c9ddacc66a84dfe3b21c3bb7faaf5f50fa3ce2de17b874 | 5 条，assertion_ok=True |
+| 05-detail-inspecting.png | 350218 | f506e6efcc85955b161d43ec9f5ac8111da160213e59aaaeb234f9f690e95289 | 5 条，assertion_ok=True |
+| 06-restricted-error.png | 330860 | 746f4c5836c707d880ae8b6f0ebfc17aee719e9cb3b59d60057e34556fe940dd | 4 条，assertion_ok=True |
+| 07-released-status.png | 317338 | b319da55eea6658abbbace7023fafda33415bc6f37a2eb752781a619a3f73b2f | 4 条，assertion_ok=True |
+| 08-draft-submitted.png | 327676 | c54dc43d07ff2ddfb30d187005c462dbcf8969f124750ffcf424c18bfaeaeea3 | 3 条，assertion_ok=True |
+| 09-sync-released.png | 317694 | 837bb21cf689eb2f8671dc4557dc147f6f84aa4d784e9322a24b529d08a1655a | 3 条，assertion_ok=True |
+| 10-supplement-resent.png | 327086 | f2e5f49fc1e8a7623ef57d9d065f70c1b05569e378de3619fe1982556bb936b0 | 3 条，assertion_ok=True |
 
-截图逐张目视检查已做：01 主视图、02 筛选、03 表单填写、04 拆单成功、05 查验详情、06 受限报错、07 放行终态均与代码/断言一致；固定顶栏无错位，页面无英文枚举值直出。
+10 张均已逐张目视检查（由 AI 视觉核对）：01 主视图、02 筛选、03 填写、04 拆单成功、05 查验中详情、06 受限错误、07 放行终态、08 草稿提交后、09 同步回执后已放行 v2、10 补资料重提后已申报 v3。08–10 是第 2 轮新增的三按钮结束态证据，画面与 caption/DOM 断言相符。
 
-## 7. 环境复现与独立初始化
+## 7. 仓库、匿名访问与清单
 
-- `scripts/dev_pg.py start` 首次生成随机口令的独立 PostgreSQL 17.6 集群，写入 `.local/pg_port.txt`、`.local/pg_dsn.txt`（被 `.gitignore` 忽略，不入库）；`scripts/reset_db.py` 重建 `public` schema；`alembic upgrade head` 从 `0001_initial` 到 `0002_hardening`；`python -m app.seed clear` 输出：
-
-```json
-{"seed": 20261227, "regions": 6, "hs_codes": 200, "declarations": 1500, "callbacks": 4000}
-```
-
-- `run.sh` 提供相同流程并加载 `wheelhouse/` 离线安装；初始 workspace 分支 `vivo21/p19081-clearkit-workspace` 只含初始 28 文件，不含参考解、补丁、验证器、证据和 `.local` 凭据。
-- 本次本机 5433 被占用，脚本自动选择 55433；这是端口冲突的自动回退，不改变默认端口 5433。
-- 平台凭证只从 `C:\Users\Hzj\.clawhunt\agent.env` 读取用于任务 API；未打印/未写入任何交付物。交付仓库只包含本地回环 sandbox secret，用于复现由 verifier 构造的签名请求，非生产凭证。
+- 远程分支：`review-p19081`、`solution-ref`、`alt-ref`、`evade-1/2/3`；**远程无 main**；workspace 仓库只有 `workspace` 分支。匿名 HTTPS `git ls-remote` exit 0。
+- 最终工作台 linkcheck 对 `delivery.json` 的链接全部通过（见交接目录 `linkcheck-output.txt`）；附件逐个匿名 GET 均 206；`MANIFEST.sha256` review 119 项、代码分支 129 项（最终提交重新生成并重验，见交接 `manifest-check.txt`）。
+- **基线复现命令**：匿名 clone 后执行 `git checkout review-p19081`（或默认分支），然后 `bash run.sh`。不再使用不存在的远程 `main`。README 的分支表只列实际公开分支；`main` 仅作为冻结策略表述，不指向远程基线。
+- 干净初始 workspace 仍为 `clearkit` 28 文件，不含答案、verifier、证据、凭据或本机路径；第 2 轮的基线同步补齐与版本顺序修复已同步到该 workspace 提交。
 
 ## 8. 未完成/待审事项
 
-- 本包处于交付方自查完成、冻结待独立审查状态；未调用平台 `/solution`、`/messages`、`/bid` 等写接口，`main` 不推送。
-- 待审通过后由工作台按放行配置执行最终提交；本文件不声称平台验收或放款已完成。
+- 本包仍处于执行方自查完成、冻结待第 2 轮独立审查状态；未调用平台 `/solution`、`/messages`、`/bid` 等写接口。
+- 由于第 2 轮对初始 baseline 增加了同步补齐以保持 7 个基线失败，基线失败组从「丢回执轮询」变为「页面详情按钮动作」；竞标原文逐组失败数量未变。
+- 待独立审查复核后再由工作台放行；不声称平台验收或放款已完成。
+
+## 6.12 附录：第 2 轮缺陷回归日志全文
+
+### defect1-before-pytest.txt
+
+```text
+..FFF.                                                                   [100%]
+================================== FAILURES ===================================
+__________________________ test_rejected_is_terminal __________________________
+test_state_version.py:80: in test_rejected_is_terminal
+    assert stale.json()["reason"] == "stale_version"
+E   AssertionError: assert 'terminal_state' == 'stale_version'
+E     
+E     - stale_version
+E     + terminal_state
+__________________________ test_returned_is_terminal __________________________
+test_state_version.py:132: in test_returned_is_terminal
+    assert stale.json()["reason"] == "stale_version"
+E   AssertionError: assert 'terminal_state' == 'stale_version'
+E     
+E     - stale_version
+E     + terminal_state
+______________ test_old_version_callback_does_not_rollback_state ______________
+test_state_version.py:179: in test_old_version_callback_does_not_rollback_state
+    assert stale.json()["reason"] == "stale_version"
+E   AssertionError: assert 'terminal_state' == 'stale_version'
+E     
+E     - stale_version
+E     + terminal_state
+=========================== short test summary info ===========================
+FAILED test_state_version.py::test_rejected_is_terminal - AssertionError: ass...
+FAILED test_state_version.py::test_returned_is_terminal - AssertionError: ass...
+FAILED test_state_version.py::test_old_version_callback_does_not_rollback_state
+3 failed, 3 passed in 1.54s
+```
+
+### defect1-after-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 13.80s
+```
+
+### defect2-before-pytest.txt
+
+```text
+FF                                                                       [100%]
+================================== FAILURES ===================================
+___________________ test_restricted_destination_is_rejected ___________________
+test_submission.py:89: in test_restricted_destination_is_rejected
+    assert response.json()["detail"]["code"] == "destination_restricted"
+E   AssertionError: assert 'destination_...on_restricted' == 'destination_restricted'
+E     
+E     - destination_restricted
+E     + destination_region_restricted
+E     ?               +++++++
+______________________ test_error_codes_are_409_and_422 _______________________
+test_resilience_regression.py:102: in test_error_codes_are_409_and_422
+    assert invalid.json()["detail"]["code"] == "unknown_hs_code"
+E   AssertionError: assert 'hs_code_not_found' == 'unknown_hs_code'
+E     
+E     - unknown_hs_code
+E     + hs_code_not_found
+=========================== short test summary info ===========================
+FAILED test_submission.py::test_restricted_destination_is_rejected - Assertio...
+FAILED test_resilience_regression.py::test_error_codes_are_409_and_422 - Asse...
+2 failed in 0.67s
+```
+
+### defect2-after-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 13.34s
+```
+
+### defect3-before-pytest.txt
+
+```text
+F                                                                        [100%]
+================================== FAILURES ===================================
+____________________ test_page_declaration_and_status_flow ____________________
+test_ui_e2e.py:220: in test_page_declaration_and_status_flow
+    await detail.locator(".status-released").wait_for(timeout=15000)
+..\.venv\Lib\site-packages\playwright\async_api\_generated.py:17802: in wait_for
+    await self._impl_obj.wait_for(timeout=timeout, state=state)
+..\.venv\Lib\site-packages\playwright\_impl\_locator.py:685: in wait_for
+    await self._frame.wait_for_selector(
+..\.venv\Lib\site-packages\playwright\_impl\_frame.py:323: in wait_for_selector
+    await self._channel.send("waitForSelector", locals_to_params(locals()))
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:61: in send
+    return await self._connection.wrap_api_call(
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:528: in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E   playwright._impl._errors.TimeoutError: Locator.wait_for: Timeout 15000ms exceeded.
+E   Call log:
+E     - waiting for locator("aside[aria-label=\"申报详情\"]").locator(".status-released") to be visible
+=========================== short test summary info ===========================
+FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
+1 failed in 20.83s
+```
+
+### defect3-after-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 13.65s
+```
+
+### defect4-before-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 12.70s
+```
+
+### defect4-after-pytest.txt
+
+```text
+...............................F                                         [100%]
+================================== FAILURES ===================================
+____________________ test_page_declaration_and_status_flow ____________________
+test_ui_e2e.py:260: in test_page_declaration_and_status_flow
+    await alert.wait_for(state="visible", timeout=5000)
+..\.venv\Lib\site-packages\playwright\async_api\_generated.py:17802: in wait_for
+    await self._impl_obj.wait_for(timeout=timeout, state=state)
+..\.venv\Lib\site-packages\playwright\_impl\_locator.py:685: in wait_for
+    await self._frame.wait_for_selector(
+..\.venv\Lib\site-packages\playwright\_impl\_frame.py:323: in wait_for_selector
+    await self._channel.send("waitForSelector", locals_to_params(locals()))
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:61: in send
+    return await self._connection.wrap_api_call(
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:528: in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E   playwright._impl._errors.TimeoutError: Locator.wait_for: Timeout 5000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("alert").first to be visible
+=========================== short test summary info ===========================
+FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
+1 failed, 31 passed in 17.67s
+```
+

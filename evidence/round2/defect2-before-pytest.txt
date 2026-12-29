@@ -1,0 +1,21 @@
+FF                                                                       [100%]
+================================== FAILURES ===================================
+___________________ test_restricted_destination_is_rejected ___________________
+test_submission.py:89: in test_restricted_destination_is_rejected
+    assert response.json()["detail"]["code"] == "destination_restricted"
+E   AssertionError: assert 'destination_...on_restricted' == 'destination_restricted'
+E     
+E     - destination_restricted
+E     + destination_region_restricted
+E     ?               +++++++
+______________________ test_error_codes_are_409_and_422 _______________________
+test_resilience_regression.py:102: in test_error_codes_are_409_and_422
+    assert invalid.json()["detail"]["code"] == "unknown_hs_code"
+E   AssertionError: assert 'hs_code_not_found' == 'unknown_hs_code'
+E     
+E     - unknown_hs_code
+E     + hs_code_not_found
+=========================== short test summary info ===========================
+FAILED test_submission.py::test_restricted_destination_is_rejected - Assertio...
+FAILED test_resilience_regression.py::test_error_codes_are_409_and_422 - Asse...
+2 failed in 0.67s

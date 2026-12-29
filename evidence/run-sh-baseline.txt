@@ -42,7 +42,7 @@ INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, initial sche
 [run] node: v22.23.4
 [run] install frontend lockfile (lifecycle scripts disabled; esbuild binary comes from the lockfile)
 Already up to date
-Done in 655ms using pnpm v11.28.5
+Done in 684ms using pnpm v11.28.5
 [run] run verifier (32 cases; simulator is started on loopback by verifier/conftest.py if absent)
 ============================= test session starts =============================
 platform win32 -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0
@@ -54,17 +54,17 @@ asyncio: mode=Mode.AUTO, asyncio_default_fixture_loop_scope=session, asyncio_def
 collected 32 items
 
 test_callbacks.py .F....                                                 [ 18%]
-test_resilience_regression.py ...F.                                      [ 34%]
+test_resilience_regression.py .....                                      [ 34%]
 test_state_version.py ...F..                                             [ 53%]
 test_submission.py .FF...                                                [ 71%]
 test_supplements.py ..F.                                                 [ 84%]
 test_tax_reconciliation.py .F..                                          [ 96%]
-test_ui_e2e.py .                                                         [100%]
+test_ui_e2e.py F                                                         [100%]
 
 ================================== FAILURES ===================================
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 
-client = <httpx.AsyncClient object at 0x000001EA1FB9BBF0>
+client = <httpx.AsyncClient object at 0x00000158D5D543B0>
 
     async def test_tampered_callback_is_rejected_401(client):
         data = await must_create(client, "CB-TAMPER-001", value_cents=250_000)
@@ -78,37 +78,14 @@ client = <httpx.AsyncClient object at 0x000001EA1FB9BBF0>
             tamper=True,
         )
 >       assert response.status_code == 401, response.text
-E       AssertionError: {"event_id":"EVT--001-0001-01-V2-a1246dcc","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E       AssertionError: {"event_id":"EVT--001-0001-01-V2-83e3e032","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E       assert 200 == 401
 E        +  where 200 = <Response [200 OK]>.status_code
 
 test_callbacks.py:46: AssertionError
-__________________ test_lost_callback_is_repaired_by_polling __________________
-
-client = <httpx.AsyncClient object at 0x000001EA1FAF9A90>
-
-    async def test_lost_callback_is_repaired_by_polling(client):
-        data = await must_create(client, "RES-POLL-001", value_cents=120_000)
-        declaration = data["declarations"][0]
-        await simulator_receipt(
-            declaration["declaration_no"],
-            status="released",
-            version=2,
-        )
-        response = await client.post(
-            f"/api/v1/declarations/{declaration['declaration_no']}/sync",
-            json={},
-            headers=clock_headers(),
-        )
->       assert response.status_code == 200, response.text
-E       AssertionError: {"detail":"Not Found"}
-E       assert 404 == 200
-E        +  where 404 = <Response [404 Not Found]>.status_code
-
-test_resilience_regression.py:80: AssertionError
 __________________________ test_returned_is_terminal __________________________
 
-client = <httpx.AsyncClient object at 0x000001EA1FAFB4D0>
+client = <httpx.AsyncClient object at 0x00000158D5C22C90>
 
     async def test_returned_is_terminal(client):
         data = await must_create(client, "ST-RETURN-001", value_cents=150_000)
@@ -121,21 +98,23 @@ client = <httpx.AsyncClient object at 0x000001EA1FAFB4D0>
             declared_value_cents=declaration["declared_value_cents"],
         )
         assert returned.status_code == 200 and returned.json()["applied"] is True
-        later = await send_callback(
+        higher = await send_callback(
             client,
             declaration["declaration_no"],
             version=3,
             status="released",
             declared_value_cents=declaration["declared_value_cents"],
+            event_id="EVT-RET-HIGH",
+            nonce="NONCE-RET-HIGH",
         )
-        assert later.status_code == 200
->       assert later.json()["applied"] is False
+        assert higher.status_code == 200
+>       assert higher.json()["applied"] is False
 E       assert True is False
 
-test_state_version.py:91: AssertionError
+test_state_version.py:119: AssertionError
 ____________________ test_same_submission_no_is_idempotent ____________________
 
-client = <httpx.AsyncClient object at 0x000001EA1FAFBE90>
+client = <httpx.AsyncClient object at 0x00000158D5C228D0>
 
     async def test_same_submission_no_is_idempotent(client):
         first = await create_declaration(client, "SUB-IDEM-001", value_cents=300_000)
@@ -146,10 +125,10 @@ E       AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B
 E       assert 201 == 200
 E        +  where 201 = <Response [201 Created]>.status_code
 
-test_submission.py:27: AssertionError
+test_submission.py:28: AssertionError
 ______________ test_over_value_order_splits_within_region_limit _______________
 
-client = <httpx.AsyncClient object at 0x000001EA1FAFBC50>
+client = <httpx.AsyncClient object at 0x00000158D5C23110>
 
     async def test_over_value_order_splits_within_region_limit(client):
         total = 16_123_456
@@ -162,10 +141,10 @@ client = <httpx.AsyncClient object at 0x000001EA1FAFBC50>
 >       assert data["piece_count"] >= 2
 E       assert 1 >= 2
 
-test_submission.py:46: AssertionError
+test_submission.py:47: AssertionError
 _______________ test_supplement_increments_declaration_version ________________
 
-client = <httpx.AsyncClient object at 0x000001EA1FAFB890>
+client = <httpx.AsyncClient object at 0x00000158D5C23B90>
 
     async def test_supplement_increments_declaration_version(client):
         declaration = await _inspecting(client, "SUP-VER-001")
@@ -184,7 +163,7 @@ E       assert 2 == (2 + 1)
 test_supplements.py:61: AssertionError
 __________________ test_callback_tax_difference_is_recorded ___________________
 
-client = <httpx.AsyncClient object at 0x000001EA1FAF9FD0>
+client = <httpx.AsyncClient object at 0x00000158D5C23A10>
 
     async def test_callback_tax_difference_is_recorded(client):
         data = await must_create(
@@ -213,13 +192,136 @@ E       assert 0 == 1
 E        +  where 0 = len([])
 
 test_tax_reconciliation.py:48: AssertionError
+____________________ test_page_declaration_and_status_flow ____________________
+
+client = <httpx.AsyncClient object at 0x00000158D5A45610>
+
+    async def test_page_declaration_and_status_flow(client):
+        async with _servers() as (api_port, web_port):
+            api_url = f"http://127.0.0.1:{api_port}"
+            web_url = f"http://127.0.0.1:{web_port}"
+            async with async_playwright() as pw:
+                browser = await pw.chromium.launch(executable_path=_edge(), headless=True)
+                try:
+                    context = await browser.new_context(
+                        viewport={"width": 1440, "height": 900}, locale="zh-CN"
+                    )
+                    page = await context.new_page()
+                    async with httpx.AsyncClient(base_url=api_url, timeout=10) as api:
+                        draft_response = await create_declaration(
+                            api,
+                            "UI-DRAFT-001",
+                            value_cents=120_000,
+                            submit=False,
+                            business_date=BUSINESS_DATE,
+                        )
+                        assert draft_response.status_code == 201, draft_response.text
+                        draft = draft_response.json()["declarations"][0]
+                        sup_response = await create_declaration(
+                            api,
+                            "UI-SUP-001",
+                            value_cents=130_000,
+                            business_date=BUSINESS_DATE,
+                        )
+                        assert sup_response.status_code == 201, sup_response.text
+                        sup = sup_response.json()["declarations"][0]
+                        inspecting = await send_callback(
+                            api,
+                            sup["declaration_no"],
+                            version=2,
+                            status="inspecting",
+                            declared_value_cents=sup["declared_value_cents"],
+                            event_id="UI-SUP-EVT-1",
+                            nonce="UI-SUP-NONCE-1",
+                        )
+                        assert inspecting.status_code == 200, inspecting.text
+                        assert inspecting.json()["applied"] is True
+    
+                        await page.goto(web_url, wait_until="domcontentloaded")
+                        await page.get_by_role("heading", name="ClearKit 清关申报联调台").wait_for()
+                        await page.get_by_label("申报号").fill("UI-E2E-001")
+                        await page.get_by_label("订单号").fill("ORD-UI-E2E-001")
+                        await page.get_by_label("目的关区").select_option(value="EAST")
+                        await page.get_by_label("商品编码").select_option(value=HS_ZERO)
+                        await page.get_by_label("申报金额（元）").fill("2345.67")
+                        await page.get_by_label("业务日期").fill(BUSINESS_DATE)
+                        await page.get_by_role("button", name="提交申报").click()
+                        await page.get_by_text("申报已提交", exact=True).wait_for(timeout=15000)
+    
+                        listed = await api.get("/api/v1/declarations", params={"limit": 50})
+                        assert listed.status_code == 200
+                        found = next(
+                            item
+                            for item in listed.json()["items"]
+                            if item["submission_no"] == "UI-E2E-001"
+                        )
+                        declaration_no = found["declaration_no"]
+                        receipt_no = found["receipt_no"]
+                        assert found["status"] == "submitted"
+                        assert found["declared_value_cents"] == 234_567
+    
+                        sync_pattern = "**/api/v1/declarations/*/sync"
+    
+                        async def fail_sync(route):
+                            await route.fulfill(
+                                status=500,
+                                content_type="application/json",
+                                body=json.dumps(
+                                    {
+                                        "detail": {
+                                            "code": "forced_sync_failure",
+                                            "message": "同步失败，请稍后重试",
+                                        }
+                                    },
+                                    ensure_ascii=False,
+                                ),
+                            )
+    
+                        await page.route(sync_pattern, fail_sync)
+>                       await page.get_by_role("button", name="同步回执").click(timeout=5000)
+
+test_ui_e2e.py:258: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+..\.venv\Lib\site-packages\playwright\async_api\_generated.py:15455: in click
+    await self._impl_obj.click(
+..\.venv\Lib\site-packages\playwright\_impl\_locator.py:160: in click
+    return await self._frame.click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\playwright\_impl\_frame.py:488: in click
+    await self._channel.send("click", locals_to_params(locals()))
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:61: in send
+    return await self._connection.wrap_api_call(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <playwright._impl._connection.Connection object at 0x00000158D08D2A50>
+cb = <function Channel.send.<locals>.<lambda> at 0x00000158D71AA0C0>
+is_internal = False
+
+    async def wrap_api_call(
+        self, cb: Callable[[], Any], is_internal: bool = False
+    ) -> Any:
+        if self._api_zone.get():
+            return await cb()
+        task = asyncio.current_task(self._loop)
+        st: List[inspect.FrameInfo] = getattr(task, "__pw_stack__", inspect.stack())
+        parsed_st = _extract_stack_trace_information_from_stack(st, is_internal)
+        self._api_zone.set(parsed_st)
+        try:
+            return await cb()
+        except Exception as error:
+>           raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 5000ms exceeded.
+E           Call log:
+E             - waiting for get_by_role("button", name="同步回执")
+
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:528: TimeoutError
 =========================== short test summary info ===========================
 FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
-FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
 FAILED test_state_version.py::test_returned_is_terminal - assert True is False
 FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
 FAILED test_submission.py::test_over_value_order_splits_within_region_limit
 FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
 FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
-======================== 7 failed, 25 passed in 13.01s ========================
+FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
+======================== 7 failed, 25 passed in 17.47s ========================
 [run] verifier exit=1

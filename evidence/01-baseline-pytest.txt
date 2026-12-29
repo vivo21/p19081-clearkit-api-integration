@@ -1,29 +1,23 @@
-.F.......F....F...FF.....F..F...                                         [100%]
+.F............F...FF.....F..F..F                                         [100%]
 ================================== FAILURES ===================================
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 test_callbacks.py:46: in test_tampered_callback_is_rejected_401
     assert response.status_code == 401, response.text
-E   AssertionError: {"event_id":"EVT--001-0001-01-V2-cb9cf7ea","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-3cbdaf34","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E   assert 200 == 401
 E    +  where 200 = <Response [200 OK]>.status_code
-__________________ test_lost_callback_is_repaired_by_polling __________________
-test_resilience_regression.py:80: in test_lost_callback_is_repaired_by_polling
-    assert response.status_code == 200, response.text
-E   AssertionError: {"detail":"Not Found"}
-E   assert 404 == 200
-E    +  where 404 = <Response [404 Not Found]>.status_code
 __________________________ test_returned_is_terminal __________________________
-test_state_version.py:91: in test_returned_is_terminal
-    assert later.json()["applied"] is False
+test_state_version.py:119: in test_returned_is_terminal
+    assert higher.json()["applied"] is False
 E   assert True is False
 ____________________ test_same_submission_no_is_idempotent ____________________
-test_submission.py:27: in test_same_submission_no_is_idempotent
+test_submission.py:28: in test_same_submission_no_is_idempotent
     assert second.status_code == 200, second.text
 E   AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B2D548476C5","piece_count":1,"status":"submitted","idempotent_replay":false,"declarations":[{"declaration_no":"CLR-SUB-IDEM-001-0002-01","submission_no":"SUB-IDEM-001","order_no":"ORD-SUB-IDEM-001","batch_id":2,"region_code":"EAST","hs_code":"HS-0001","business_date":"2026-12-27","piece_no":1,"piece_count":1,"declared_value_cents":300000,"status":"submitted","version":1,"receipt_no":"CLR-REC-8B2D548476C5-01","expected_tax_cents":0,"platform_tax_cents":null,"tax_difference_cents":0,"supplement_due_at":null,"created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}]}
 E   assert 201 == 200
 E    +  where 201 = <Response [201 Created]>.status_code
 ______________ test_over_value_order_splits_within_region_limit _______________
-test_submission.py:46: in test_over_value_order_splits_within_region_limit
+test_submission.py:47: in test_over_value_order_splits_within_region_limit
     assert data["piece_count"] >= 2
 E   assert 1 >= 2
 _______________ test_supplement_increments_declaration_version ________________
@@ -35,12 +29,29 @@ test_tax_reconciliation.py:48: in test_callback_tax_difference_is_recorded
     assert len(rows) == 1
 E   assert 0 == 1
 E    +  where 0 = len([])
+____________________ test_page_declaration_and_status_flow ____________________
+test_ui_e2e.py:258: in test_page_declaration_and_status_flow
+    await page.get_by_role("button", name="同步回执").click(timeout=5000)
+..\.venv\Lib\site-packages\playwright\async_api\_generated.py:15455: in click
+    await self._impl_obj.click(
+..\.venv\Lib\site-packages\playwright\_impl\_locator.py:160: in click
+    return await self._frame.click(self._selector, strict=True, **params)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+..\.venv\Lib\site-packages\playwright\_impl\_frame.py:488: in click
+    await self._channel.send("click", locals_to_params(locals()))
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:61: in send
+    return await self._connection.wrap_api_call(
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:528: in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E   playwright._impl._errors.TimeoutError: Locator.click: Timeout 5000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("button", name="同步回执")
 =========================== short test summary info ===========================
 FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
-FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
 FAILED test_state_version.py::test_returned_is_terminal - assert True is False
 FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
 FAILED test_submission.py::test_over_value_order_splits_within_region_limit
 FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
 FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
-7 failed, 25 passed in 10.99s
+FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
+7 failed, 25 passed in 17.77s
