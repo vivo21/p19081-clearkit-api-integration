@@ -41,8 +41,31 @@ INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial, initial sche
 {"seed": 20261227, "regions": 6, "hs_codes": 200, "declarations": 1500, "callbacks": 4000}
 [run] node: v22.23.4
 [run] install frontend lockfile (lifecycle scripts disabled; esbuild binary comes from the lockfile)
-Already up to date
-Done in 684ms using pnpm v11.28.5
+[WARN] The store at C:\Users\Hzj\AppData\Local\pnpm\store\v11 is not used because packages cannot be hard linked from it into this project. Using the store at D:\.pnpm-store\v11 instead. Set storeDir to choose the store.
+✓ Lockfile passes supply-chain policies (verified 1h ago)
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +70
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Packages are hard linked from the content-addressable store to the virtual store.
+  Content-addressable store is at: D:\.pnpm-store\v11
+  Virtual store is at:             node_modules/.pnpm
+Progress: resolved 70, reused 70, downloaded 0, added 70, done
+
+dependencies:
++ react 18.3.1
++ react-dom 18.3.1
+
+devDependencies:
++ @types/node 22.20.8
++ @types/react 18.3.33
++ @types/react-dom 18.3.7
++ @vitejs/plugin-react 4.3.4
++ playwright-core 1.51.1
++ typescript 5.7.2
++ vite 5.4.14
+
+Done in 1.7s using pnpm v11.28.5
 [run] run verifier (32 cases; simulator is started on loopback by verifier/conftest.py if absent)
 ============================= test session starts =============================
 platform win32 -- Python 3.13.18, pytest-8.4.2, pluggy-1.7.0
@@ -64,7 +87,7 @@ test_ui_e2e.py F                                                         [100%]
 ================================== FAILURES ===================================
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 
-client = <httpx.AsyncClient object at 0x00000158D5D543B0>
+client = <httpx.AsyncClient object at 0x000001FD218E83B0>
 
     async def test_tampered_callback_is_rejected_401(client):
         data = await must_create(client, "CB-TAMPER-001", value_cents=250_000)
@@ -78,14 +101,14 @@ client = <httpx.AsyncClient object at 0x00000158D5D543B0>
             tamper=True,
         )
 >       assert response.status_code == 401, response.text
-E       AssertionError: {"event_id":"EVT--001-0001-01-V2-83e3e032","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E       AssertionError: {"event_id":"EVT--001-0001-01-V2-577402d7","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E       assert 200 == 401
 E        +  where 200 = <Response [200 OK]>.status_code
 
 test_callbacks.py:46: AssertionError
 __________________________ test_returned_is_terminal __________________________
 
-client = <httpx.AsyncClient object at 0x00000158D5C22C90>
+client = <httpx.AsyncClient object at 0x000001FD217AEC90>
 
     async def test_returned_is_terminal(client):
         data = await must_create(client, "ST-RETURN-001", value_cents=150_000)
@@ -114,7 +137,7 @@ E       assert True is False
 test_state_version.py:119: AssertionError
 ____________________ test_same_submission_no_is_idempotent ____________________
 
-client = <httpx.AsyncClient object at 0x00000158D5C228D0>
+client = <httpx.AsyncClient object at 0x000001FD217ADFD0>
 
     async def test_same_submission_no_is_idempotent(client):
         first = await create_declaration(client, "SUB-IDEM-001", value_cents=300_000)
@@ -128,7 +151,7 @@ E        +  where 201 = <Response [201 Created]>.status_code
 test_submission.py:28: AssertionError
 ______________ test_over_value_order_splits_within_region_limit _______________
 
-client = <httpx.AsyncClient object at 0x00000158D5C23110>
+client = <httpx.AsyncClient object at 0x000001FD217AFF50>
 
     async def test_over_value_order_splits_within_region_limit(client):
         total = 16_123_456
@@ -144,7 +167,7 @@ E       assert 1 >= 2
 test_submission.py:47: AssertionError
 _______________ test_supplement_increments_declaration_version ________________
 
-client = <httpx.AsyncClient object at 0x00000158D5C23B90>
+client = <httpx.AsyncClient object at 0x000001FD217AF890>
 
     async def test_supplement_increments_declaration_version(client):
         declaration = await _inspecting(client, "SUP-VER-001")
@@ -163,7 +186,7 @@ E       assert 2 == (2 + 1)
 test_supplements.py:61: AssertionError
 __________________ test_callback_tax_difference_is_recorded ___________________
 
-client = <httpx.AsyncClient object at 0x00000158D5C23A10>
+client = <httpx.AsyncClient object at 0x000001FD217AEC90>
 
     async def test_callback_tax_difference_is_recorded(client):
         data = await must_create(
@@ -194,7 +217,7 @@ E        +  where 0 = len([])
 test_tax_reconciliation.py:48: AssertionError
 ____________________ test_page_declaration_and_status_flow ____________________
 
-client = <httpx.AsyncClient object at 0x00000158D5A45610>
+client = <httpx.AsyncClient object at 0x000001FD215DA690>
 
     async def test_page_declaration_and_status_flow(client):
         async with _servers() as (api_port, web_port):
@@ -293,8 +316,8 @@ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
     return await self._connection.wrap_api_call(
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
-self = <playwright._impl._connection.Connection object at 0x00000158D08D2A50>
-cb = <function Channel.send.<locals>.<lambda> at 0x00000158D71AA0C0>
+self = <playwright._impl._connection.Connection object at 0x000001FD1C462A50>
+cb = <function Channel.send.<locals>.<lambda> at 0x000001FD22D22F20>
 is_internal = False
 
     async def wrap_api_call(
@@ -323,5 +346,5 @@ FAILED test_submission.py::test_over_value_order_splits_within_region_limit
 FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
 FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
 FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
-======================== 7 failed, 25 passed in 17.47s ========================
+======================== 7 failed, 25 passed in 17.25s ========================
 [run] verifier exit=1

@@ -1,6 +1,6 @@
 # EVIDENCE · 实际运行、原始输出与截图证据
 
-> 本轮为第 2 轮修复后的证据，覆盖第 1 轮审查缺陷 1–5。所有输出均来自本机真实运行；原始文本在 `evidence/`。受审 commit、最终分支 SHA 与交接状态在 `delivery.json` / `selfcheck.md`。
+> 本轮为第 3 轮修复后的证据，覆盖第 2 轮审查缺陷 1（轮询 `source=poll` 事件留档漏验），并保留第 1 轮缺陷 1–5 与第 2 轮回归记录。所有输出均来自本机真实运行；原始文本在 `evidence/`。受审 commit、最终分支 SHA 与交接状态在 `delivery.json` / `selfcheck.md`。
 
 ## 1. 结论摘要
 
@@ -9,6 +9,7 @@
 | 基线初始 workspace（review-p19081，28 文件） | 7 failed, 25 passed | `evidence/01-baseline-pytest.txt` |
 | 参考解 `solution-ref`（38 文件） | 32 passed | `evidence/02-solution-pytest.txt` |
 | 第二正确实现 `alt-ref`（38 文件） | 32 passed | `evidence/03-alt-pytest.txt` |
+| 不完整变体：参考解删除轮询 CallbackEvent 留档 | 旧 verifier 32 passed（漏放）→ 新 verifier 1 failed, 31 passed（仅 `test_lost_callback_is_repaired_by_polling`） | `evidence/round3/defect1-before-pytest.txt`、`defect1-after-pytest.txt` |
 | 规避一：无服务端幂等 | 1 failed, 31 passed（仅 `test_same_submission_no_is_idempotent`） | `evidence/evasion/evasion-1-pytest.txt` |
 | 规避二：跳过回执验签 | 1 failed, 31 passed（仅 `test_tampered_callback_is_rejected_401`） | `evidence/evasion/evasion-2-pytest.txt` |
 | 规避三：向下截断拆单 | 1 failed, 31 passed（仅 `test_over_value_order_splits_within_region_limit`） | `evidence/evasion/evasion-3-pytest.txt` |
@@ -24,6 +25,14 @@
 | 3 内部 CSS 类名 | 旧 UI 例在只改 `status`→`badge` 类名的合规实现上 1 failed | 新 32 例在同变体上 32 passed | `evidence/round2/defect3-before-pytest.txt`、`defect3-after-pytest.txt` |
 | 4 三个详情按钮未测 | 旧 32 例在按钮 onClick 全空转的实现上 32 passed（漏放） | 新 32 例在同一空转变体上 1 failed, 31 passed（UI 例失败） | `evidence/round2/defect4-before-pytest.txt`、`defect4-after-pytest.txt` |
 | 5 文档引用远程不存在的 main | 旧 EVIDENCE 把远程不存在的 `main` 写成基线分支 | 基线分支改为公开存在的 `review-p19081`，README 不再把 `main` 列为基线分支 | 本文件、`README.md`、§7 |
+
+第 3 轮缺陷（第 2 轮审查唯一阻塞项）回归：
+
+| 缺陷 | 修复前 | 修复后 | 完整日志 |
+|---|---|---|---|
+| 1 轮询 `source=poll` 事件留档无断言 | 旧 32 例在删除 `CallbackEvent` 留档的参考解变体上 32 passed（漏放） | 新 32 例在同一变体上 1 failed, 31 passed（仅 `test_lost_callback_is_repaired_by_polling`，`assert len(events) == 1` 得 `0 == 1`）；参考解、替代解各 32 passed；审查方独立轮询用例 #13/#14 在参考解、替代解、新基线上各 2 passed，在不完整变体上 #13 failed | `evidence/round3/defect1-before-pytest.txt`、`defect1-after-pytest.txt`、`review-poll-*.txt` |
+
+第 3 轮仅增强既有 `test_lost_callback_is_repaired_by_polling`，不增加用例数：断言 `callback_events` 的 `source=poll`、版本、状态、`applied`、`outcome`、`raw_body`，轮询回执税费不一致时的 `tax_differences` 行，以及终态高版本、旧版本轮询仍留档但不回退。
 
 ## 2. 环境与版本原始输出
 
@@ -89,7 +98,7 @@ test_ui_e2e.py 1
 total 32
 ```
 
-`verifier` 仍为 10 文件 32 个 pytest 用例；第 2 轮只在原用例内增加断言与页面动作，不增加用例数，保持竞标承诺的 32 例与 6/6/6/4/4/6 分组。
+`verifier` 仍为 10 文件 32 个 pytest 用例；第 2 轮只在原用例内增加断言与页面动作，第 3 轮只在 `test_lost_callback_is_repaired_by_polling` 内增加轮询留档、税差与版本规则断言，不增加用例数，保持竞标承诺的 32 例与 6/6/6/4/4/6 分组。
 
 ## 4. 运行命令与原始输出
 
@@ -125,7 +134,7 @@ cd verifier
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 test_callbacks.py:46: in test_tampered_callback_is_rejected_401
     assert response.status_code == 401, response.text
-E   AssertionError: {"event_id":"EVT--001-0001-01-V2-3cbdaf34","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-d224a121","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E   assert 200 == 401
 E    +  where 200 = <Response [200 OK]>.status_code
 __________________________ test_returned_is_terminal __________________________
@@ -176,10 +185,10 @@ FAILED test_submission.py::test_over_value_order_splits_within_region_limit
 FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
 FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
 FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
-7 failed, 25 passed in 17.77s
+7 failed, 25 passed in 18.15s
 ```
 
-`run.sh` 基线完整输出（`evidence/run-sh-baseline.txt`）：`7 failed, 25 passed in 17.47s；[run] verifier exit=1（完整日志见 evidence/run-sh-baseline.txt）`
+`run.sh` 基线完整输出（`evidence/run-sh-baseline.txt`）：`7 failed, 25 passed in 17.25s；[run] verifier exit=1（完整日志见 evidence/run-sh-baseline.txt）`
 
 ### 4.3 参考解
 
@@ -189,7 +198,7 @@ FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
 
 ```text
 ................................                                         [100%]
-32 passed in 13.80s
+32 passed in 13.43s
 ```
 
 ### 4.4 第二正确实现
@@ -200,7 +209,7 @@ FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
 
 ```text
 ................................                                         [100%]
-32 passed in 12.57s
+32 passed in 12.40s
 ```
 
 第二实现与参考解差异：`alt/fix.patch` 采用向上取整后均分拆单、`(current,target)` 配对表状态判定和 `UPDATE ... WHERE version < new_version AND status NOT IN (terminal)` 条件更新；参考解采用逐条判定和 ORM 赋值。两者都通过 32 例。
@@ -222,6 +231,22 @@ defect4-after : 1 failed, 31 passed in 17.67s  (新 verifier 拦住按钮空转)
 
 完整附录见本文 §6.12。
 
+### 4.5.1 第 3 轮缺陷回归（轮询事件留档）
+
+命令：在参考解树上删除 `sync.py` 的 `CallbackEvent` 构造与 `session.add`（保留状态更新与税费差异），分别用旧/新 verifier 跑 32 例；再在参考解、替代解、新基线上跑 32 例与审查方独立轮询用例 #13/#14。关键尾行：
+
+```text
+defect1-before: 32 passed in 13.95s             (旧 verifier 漏放删除轮询留档)
+defect1-after : 1 failed, 31 passed in 12.33s   (新 verifier 拦住，assert len(events) == 1 -> 0 == 1)
+baseline : 7 failed, 25 passed in 18.15s        (新 verifier；轮询留档用例通过)
+solution : 32 passed in 13.43s
+alt      : 32 passed in 12.40s
+review-poll ref/alt/baseline: 2 passed in 0.70s / 0.60s / 0.59s
+review-poll incomplete: 1 failed, 1 passed in 0.80s   (#13 失败；#14 通过，因它只查状态不回退)
+```
+
+完整附录见 §6.13。
+
 ### 4.6 三个规避的 pytest 原始输出
 
 规避一 `evidence/evasion/evasion-1-pytest.txt`：
@@ -237,7 +262,7 @@ E   assert 201 == 200
 E    +  where 201 = <Response [201 Created]>.status_code
 =========================== short test summary info ===========================
 FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
-1 failed, 31 passed in 27.91s
+1 failed, 31 passed in 13.06s
 ```
 
 规避二 `evidence/evasion/evasion-2-pytest.txt`：
@@ -248,12 +273,12 @@ FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 test_callbacks.py:46: in test_tampered_callback_is_rejected_401
     assert response.status_code == 401, response.text
-E   AssertionError: {"event_id":"EVT--001-0001-01-V2-8da83b20","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-38c2df59","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E   assert 200 == 401
 E    +  where 200 = <Response [200 OK]>.status_code
 =========================== short test summary info ===========================
 FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
-1 failed, 31 passed in 12.06s
+1 failed, 31 passed in 13.19s
 ```
 
 规避三 `evidence/evasion/evasion-3-pytest.txt`：
@@ -265,10 +290,10 @@ ______________ test_over_value_order_splits_within_region_limit _______________
 test_submission.py:49: in test_over_value_order_splits_within_region_limit
     assert all(piece["declared_value_cents"] <= 7_000_000 for piece in data["declarations"])
 E   assert False
-E    +  where False = all(<generator object test_over_value_order_splits_within_region_limit.<locals>.<genexpr> at 0x00000265B30BB2A0>)
+E    +  where False = all(<generator object test_over_value_order_splits_within_region_limit.<locals>.<genexpr> at 0x000002C837807370>)
 =========================== short test summary info ===========================
 FAILED test_submission.py::test_over_value_order_splits_within_region_limit
-1 failed, 31 passed in 12.39s
+1 failed, 31 passed in 13.11s
 ```
 
 ### 4.7 等价性：同一批回执下两实现逐字段一致
@@ -300,7 +325,8 @@ tax_differences: [{"business_date": "2026-12-27", "callback_tax_cents": 9999, "d
 
 - 基线、三个规避和四个合规/不完整变体是双向验证：修复前能被旧测试漏放或误杀；修复后新断言能拦住空转按钮、拒绝旧实现，并让仅改未成文错误码或 CSS 类名的合规实现通过。
 - 独立字面 oracle：`123456 × 300bp = 3703.68 分 → 3704`；回执税费 9999 分 → 差异 6295 分；`16,123,456 / 7,000,000` 拆 3 份且每份 ≤7,000,000、合计守恒（测试不绑定参考解的分配策略）。
-- 边界：空/缺失商品编码、受限关区、非正值、金额恰好为限额整数倍、税费半分边界、同号不同内容 409、8 并发同 submission_no、300 秒时间窗边界、301 秒超窗、nonce 重放、重复 event、原始 body 逐字节归档、终态低/同/高版本 reason、拒绝后高版本、补资料缺件/版本递增/到期 `<= now`、日终三类差异、429 退避、5 次失败熔断 60 秒、熔断期不打平台、丢回执轮询、同步失败反馈、三个详情按钮成功动作。
+- 边界：空/缺失商品编码、受限关区、非正值、金额恰好为限额整数倍、税费半分边界、同号不同内容 409、8 并发同 submission_no、300 秒时间窗边界、301 秒超窗、nonce 重放、重复 event、原始 body 逐字节归档、终态低/同/高版本 reason、拒绝后高版本、补资料缺件/版本递增/到期 `<= now`、日终三类差异、429 退避、5 次失败熔断 60 秒、熔断期不打平台、丢回执轮询（`source=poll` 事件、版本/状态/applied/outcome、`raw_body`、轮询税费差异、终态高版本与旧版本留档不回退）、同步失败反馈、三个详情按钮成功动作。
+- 第 3 轮审查缺陷：删除轮询事件留档的不完整变体在旧 32 例上 32 passed，在新 32 例上 1F/31P；该变体保留状态更新与税费差异，唯一失败来自 `callback_events` 留档断言。参考解、替代解与新基线均通过增强后的轮询用例与审查方独立 #13/#14。
 - 第 1 轮审查的 12 条独立边界：参考解修复前 2 failed（终态低/同版本），修复后 32/32；其中 released/rejected/returned 三终态低/同/高共 9 个分支已写入现有 32 例中的三个状态测试函数，不增加用例总数。
 - verifier 对错误包只硬性要求 TASK 已规定的 `platform_circuit_open`、`invalid_state`、`missing_documents`；业务错误码与 CSS 类名不再作为隐式契约。
 - 真实浏览器：`test_ui_e2e.py` 启动 uvicorn + vite preview + Edge，填写并提交表单，使用公开可见文本/按钮角色，点击「同步回执」（含浏览器拦截 500 的失败反馈）、「提交这张草稿」、「补资料并重提」，并断言后端状态与页面可见状态/版本。
@@ -339,14 +365,14 @@ captured 10 screenshots; all sha256 values unique
 ## 7. 仓库、匿名访问与清单
 
 - 远程分支：`review-p19081`、`solution-ref`、`alt-ref`、`evade-1/2/3`；**远程无 main**；workspace 仓库只有 `workspace` 分支。匿名 HTTPS `git ls-remote` exit 0。
-- 最终工作台 linkcheck 对 `delivery.json` 的链接全部通过（见交接目录 `linkcheck-output.txt`）；附件逐个匿名 GET 均 206；`MANIFEST.sha256` review 119 项、代码分支 129 项（最终提交重新生成并重验，见交接 `manifest-check.txt`）。
+- 最终工作台 linkcheck 对 `delivery.json` 的链接全部通过（见交接目录 `linkcheck-output.txt`）；附件逐个匿名 GET 均 206；`MANIFEST.sha256` review 128 项、代码分支 138 项（最终提交重新生成并重验，见交接 `manifest-check.txt`）。
 - **基线复现命令**：匿名 clone 后执行 `git checkout review-p19081`（或默认分支），然后 `bash run.sh`。不再使用不存在的远程 `main`。README 的分支表只列实际公开分支；`main` 仅作为冻结策略表述，不指向远程基线。
-- 干净初始 workspace 仍为 `clearkit` 28 文件，不含答案、verifier、证据、凭据或本机路径；第 2 轮的基线同步补齐与版本顺序修复已同步到该 workspace 提交。
+- 干净初始 workspace 仍为 `clearkit` 28 文件，不含答案、verifier、证据、凭据或本机路径；第 2 轮基线同步补齐、版本顺序修复与第 3 轮轮询事件留档/税差已同步到该 workspace 提交。
 
 ## 8. 未完成/待审事项
 
-- 本包仍处于执行方自查完成、冻结待第 2 轮独立审查状态；未调用平台 `/solution`、`/messages`、`/bid` 等写接口。
-- 由于第 2 轮对初始 baseline 增加了同步补齐以保持 7 个基线失败，基线失败组从「丢回执轮询」变为「页面详情按钮动作」；竞标原文逐组失败数量未变。
+- 本包仍处于执行方自查完成、冻结待第 3 轮独立审查状态；未调用平台 `/solution`、`/messages`、`/bid` 等写接口。
+- 第 3 轮增强轮询留档断言后，为避免基线多出第 8 个失败，基线 `sync` 同步补齐 `source=poll` 事件、`raw_body` 与轮询税费差异；基线仍为 7 failed / 25 passed，失败组仍为申报 2、回执 1、状态 1、补资料 1、税费 1、熔断回归 1（页面详情按钮动作）。竞标原文逐组失败数量未变。
 - 待独立审查复核后再由工作台放行；不声称平台验收或放款已完成。
 
 ## 6.12 附录：第 2 轮缺陷回归日志全文
@@ -488,5 +514,106 @@ E     - waiting for get_by_role("alert").first to be visible
 =========================== short test summary info ===========================
 FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
 1 failed, 31 passed in 17.67s
+```
+
+
+## 6.13 附录：第 3 轮缺陷回归日志全文
+
+### defect1-before-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 13.95s
+```
+
+### defect1-after-pytest.txt
+
+```text
+.........F......................                                         [100%]
+================================== FAILURES ===================================
+__________________ test_lost_callback_is_repaired_by_polling __________________
+test_resilience_regression.py:121: in test_lost_callback_is_repaired_by_polling
+    assert len(events) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+=========================== short test summary info ===========================
+FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
+1 failed, 31 passed in 12.33s
+```
+
+### compliant-code-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 12.88s
+```
+
+### compliant-css-pytest.txt
+
+```text
+................................                                         [100%]
+32 passed in 12.62s
+```
+
+### incomplete-buttons-pytest.txt
+
+```text
+...............................F                                         [100%]
+================================== FAILURES ===================================
+____________________ test_page_declaration_and_status_flow ____________________
+test_ui_e2e.py:260: in test_page_declaration_and_status_flow
+    await alert.wait_for(state="visible", timeout=5000)
+..\.venv\Lib\site-packages\playwright\async_api\_generated.py:17802: in wait_for
+    await self._impl_obj.wait_for(timeout=timeout, state=state)
+..\.venv\Lib\site-packages\playwright\_impl\_locator.py:685: in wait_for
+    await self._frame.wait_for_selector(
+..\.venv\Lib\site-packages\playwright\_impl\_frame.py:323: in wait_for_selector
+    await self._channel.send("waitForSelector", locals_to_params(locals()))
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:61: in send
+    return await self._connection.wrap_api_call(
+..\.venv\Lib\site-packages\playwright\_impl\_connection.py:528: in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+E   playwright._impl._errors.TimeoutError: Locator.wait_for: Timeout 5000ms exceeded.
+E   Call log:
+E     - waiting for get_by_role("alert").first to be visible
+=========================== short test summary info ===========================
+FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
+1 failed, 31 passed in 17.86s
+```
+
+### review-poll-ref.txt
+
+```text
+..                                                                       [100%]
+2 passed in 0.70s
+```
+
+### review-poll-alt.txt
+
+```text
+..                                                                       [100%]
+2 passed in 0.60s
+```
+
+### review-poll-baseline.txt
+
+```text
+..                                                                       [100%]
+2 passed in 0.59s
+```
+
+### review-poll-incomplete.txt
+
+```text
+F.                                                                       [100%]
+================================== FAILURES ===================================
+______________ test_review_poll_records_event_and_tax_difference ______________
+test_review_boundaries.py:361: in test_review_poll_records_event_and_tax_difference
+    assert len(rows) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+=========================== short test summary info ===========================
+FAILED test_review_boundaries.py::test_review_poll_records_event_and_tax_difference
+1 failed, 1 passed in 0.80s
 ```
 

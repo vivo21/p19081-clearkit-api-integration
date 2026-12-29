@@ -1,0 +1,10 @@
+.........F......................                                         [100%]
+================================== FAILURES ===================================
+__________________ test_lost_callback_is_repaired_by_polling __________________
+test_resilience_regression.py:121: in test_lost_callback_is_repaired_by_polling
+    assert len(events) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+=========================== short test summary info ===========================
+FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
+1 failed, 31 passed in 12.33s

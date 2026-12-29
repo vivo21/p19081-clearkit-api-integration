@@ -576,6 +576,15 @@ async def sync_declaration(
             status_code=502,
             detail={"code": "platform_bad_receipt", "message": "平台回执状态非法"},
         )
+    declared_value = int(
+        data.get("declared_value_cents", declaration.declared_value_cents)
+    )
+    tax_cents = int(data.get("tax_cents", declaration.expected_tax_cents))
+    business_date = (
+        dt.date.fromisoformat(data["business_date"])
+        if data.get("business_date")
+        else declaration.business_date
+    )
     applied = False
     if version < declaration.version:
         outcome = "stale_version"
@@ -587,20 +596,66 @@ async def sync_declaration(
         outcome = "invalid_transition"
     else:
         applied = True
-        hs = await session.get(HsCode, declaration.hs_code)
-        if hs is None:
-            raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
-        declaration.status = target_status
-        declaration.version = version
-        declaration.updated_at = now
-        expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
-        declaration.expected_tax_cents = expected
-        declaration.platform_tax_cents = int(data.get("tax_cents", expected))
-        declaration.tax_difference_cents = declaration.platform_tax_cents - expected
-        if target_status == "inspecting" and data.get("supplement_due_at"):
-            declaration.supplement_due_at = as_utc(
-                dt.datetime.fromisoformat(data["supplement_due_at"])
+        outcome = "applied"
+    event_id = f"POLL-{declaration.declaration_no}-V{version}"
+    existing = (
+        await session.execute(
+            select(CallbackEvent).where(CallbackEvent.event_id == event_id)
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        raw_body = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        supplement_due_at = (
+            as_utc(dt.datetime.fromisoformat(data["supplement_due_at"]))
+            if data.get("supplement_due_at")
+            else None
+        )
+        if applied:
+            hs = await session.get(HsCode, declaration.hs_code)
+            if hs is None:
+                raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
+            declaration.status = target_status
+            declaration.version = version
+            declaration.updated_at = now
+            expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
+            declaration.expected_tax_cents = expected
+            declaration.platform_tax_cents = tax_cents
+            difference = tax_cents - expected
+            declaration.tax_difference_cents = difference
+            if difference != 0:
+                session.add(
+                    TaxDifference(
+                        declaration_no=declaration.declaration_no,
+                        event_id=event_id,
+                        expected_tax_cents=expected,
+                        callback_tax_cents=tax_cents,
+                        difference_cents=difference,
+                        business_date=business_date,
+                        created_at=now,
+                    )
+                )
+            if target_status == "inspecting" and supplement_due_at is not None:
+                declaration.supplement_due_at = supplement_due_at
+        session.add(
+            CallbackEvent(
+                event_id=event_id,
+                declaration_no=declaration.declaration_no,
+                nonce=f"POLL-NONCE-{declaration.declaration_no}-{version}",
+                version=version,
+                status=target_status,
+                declared_value_cents=declared_value,
+                tax_cents=tax_cents,
+                callback_timestamp=now,
+                received_at=now,
+                business_date=business_date,
+                source="poll",
+                raw_body=raw_body,
+                signature="",
+                applied=applied,
+                outcome=outcome,
+                supplement_due_at=supplement_due_at,
             )
+        )
     await session.commit()
     await session.refresh(declaration)
     return DeclarationOut.model_validate(declaration)

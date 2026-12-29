@@ -69,10 +69,10 @@ pnpm preview --host 127.0.0.1 --port 5180
 - 状态机与版本 1/6 失败：退运不是终态。
 - 补资料 1/4 失败：版本没有递增。
 - 税费与对账 1/4 失败：回执税费差异没有落表。
-- 限流熔断与回归 1/6 失败：页面详情按钮动作（基线缺少「同步回执」「补资料并重提」按钮）；429 退避、5 次熔断 60 秒、熔断期不打平台、丢回执轮询与 409/422 通过。
+- 限流熔断与回归 1/6 失败：页面详情按钮动作（基线缺少「同步回执」「补资料并重提」按钮）；429 退避、5 次熔断 60 秒、熔断期不打平台、丢回执轮询（含 `source=poll` 事件留档、`raw_body` 与轮询税费差异）与 409/422 通过。
 - 合计 2+1+1+1+1+1 = 7 个失败，与竞标原文逐组基线一致。
 
-`solution-ref` 与 `alt-ref` 均为 **32 passed**。三类规避各自只落一个定向失败：`evade-1-no-idempotency` 1F/31P、`evade-2-no-signature` 1F/31P、`evade-3-truncated-split` 1F/31P。原始输出见 `evidence/`。
+`solution-ref` 与 `alt-ref` 均为 **32 passed**。第 3 轮在不增加用例数的前提下，把丢回执轮询用例增强为检查 `callback_events` 的 `source=poll`、版本/状态/applied/outcome、`raw_body` 与轮询税费差异，并覆盖终态高版本、旧版本轮询仍留档但不回退；删除轮询事件留档的实现由旧测试 32 passed 变为新测试 1F/31P。三类规避各自只落一个定向失败：`evade-1-no-idempotency` 1F/31P、`evade-2-no-signature` 1F/31P、`evade-3-truncated-split` 1F/31P。原始输出见 `evidence/`。
 
 ## 分支
 

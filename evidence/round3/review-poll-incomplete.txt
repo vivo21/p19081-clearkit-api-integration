@@ -1,0 +1,10 @@
+F.                                                                       [100%]
+================================== FAILURES ===================================
+______________ test_review_poll_records_event_and_tax_difference ______________
+test_review_boundaries.py:361: in test_review_poll_records_event_and_tax_difference
+    assert len(rows) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+=========================== short test summary info ===========================
+FAILED test_review_boundaries.py::test_review_poll_records_event_and_tax_difference
+1 failed, 1 passed in 0.80s

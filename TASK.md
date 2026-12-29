@@ -169,7 +169,7 @@ Python 依赖在 `wheelhouse/` 离线安装。`clearkit/web/pnpm-lock.yaml` 固�
 
 ### 4.7 轮询补偿
 
-`POST /api/v1/declarations/{declaration_no}/sync`：从平台 `GET /v1/declarations/{declaration_no}` 拉取最新回执，复用同一状态机与版本规则、记录 `source=poll` 的回执事件，工具返回最新申报单。即使回调丢失，也能把状态补齐；终态或旧版本仍不会回退。
+`POST /api/v1/declarations/{declaration_no}/sync`：从平台 `GET /v1/declarations/{declaration_no}` 拉取最新回执，复用同一状态机与版本规则、记录 `source=poll` 的回执事件，工具返回最新申报单。轮询事件同样保存原始报文 `raw_body`，并记录 `version`、`status`、`applied`、`outcome`；轮询回执通过且税费与本地试算不一致时，同样写入 `tax_differences` 并把差异写回申报单。即使回调丢失，也能把状态补齐；终态或旧版本仍不会回退，但无论是否应用都保留该次轮询事件。
 
 ### 4.8 列表、详情与逻辑时钟
 
