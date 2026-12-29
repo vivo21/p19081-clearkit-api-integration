@@ -1,0 +1,3 @@
+diff -u evidence/equivalence-ref.json evidence/equivalence-alt.json
+(no output; exit status 0)
+JSON equality: equal=True

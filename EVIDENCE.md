@@ -221,6 +221,19 @@ cd verifier
 
 第二实现与参考解的差异：`alt/fix.patch` 将拆单改为「向上取整份数后均分」，状态判定用 `(current, target)` 配对表，落库用 `UPDATE ... WHERE version < new_version AND status NOT IN (terminal)` 条件更新；参考解用逐条判断和 ORM 赋值。两者都通过 32 例，说明 verifier 不绑定内部函数名/实现路径。
 
+#### 4.4.1 两实现同一批回执的逐行等价
+
+等价性脚本 `scripts/equivalence_check.py` 在同一个种子元数据上跑同一条回执序列：一张 123456 分、3% 税率的申报先收 v2 查验（税费 9999 分）再收 v3 放行（税费 3704 分）；一张 500000 分申报收 v2 拒绝后再收 v4 放行；一张 500000 分申报收 v2 查验、v3 放行后重放 v2 查验。对 `solution-ref` 与 `alt-ref` 分别运行并把对外可观测字段写成 JSON，再用 `diff -u` 比较：
+
+```bash
+# 在 solution-ref 与 alt-ref 分支分别执行（模拟器在 127.0.0.1:8228）
+python scripts/equivalence_check.py evidence/equivalence-ref.json   # solution-ref
+python scripts/equivalence_check.py evidence/equivalence-alt.json   # alt-ref
+diff -u evidence/equivalence-ref.json evidence/equivalence-alt.json
+```
+
+实际结果：`equivalence-solution.json` 与 `equivalence-alt.json` 字节相同，`diff` 无输出、exit 0，`equivalence-diff.txt` 记 `JSON equality: equal=True`。结果包含：三张申报单的 `status/version/declared_value_cents/expected_tax_cents/platform_tax_cents/tax_difference_cents` 一致（依次 `released/v3`、`rejected/v2`、`released/v3`）；税费差异表唯一一行 `expected_tax_cents=3704`、`callback_tax_cents=9999`、`difference_cents=6295` 逐字段一致；`tax/quote` 为 `rate_bp=300, tax_cents=3704`。
+
 ### 4.5 规避一：不做服务端幂等
 
 命令：`git checkout evade-1-no-idempotency; cd verifier; "$VENV_PY" -m pytest -q --tb=short --color=no`

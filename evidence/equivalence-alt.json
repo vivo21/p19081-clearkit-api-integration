@@ -1,0 +1,48 @@
+{
+  "declarations": [
+    {
+      "declaration_no": "CLR-EQ-001-0001-01",
+      "declared_value_cents": 123456,
+      "expected_tax_cents": 3704,
+      "platform_tax_cents": 3704,
+      "status": "released",
+      "submission_no": "EQ-001",
+      "tax_difference_cents": 0,
+      "version": 3
+    },
+    {
+      "declaration_no": "CLR-EQ-002-0002-01",
+      "declared_value_cents": 500000,
+      "expected_tax_cents": 0,
+      "platform_tax_cents": 0,
+      "status": "rejected",
+      "submission_no": "EQ-002",
+      "tax_difference_cents": 0,
+      "version": 2
+    },
+    {
+      "declaration_no": "CLR-EQ-003-0003-01",
+      "declared_value_cents": 500000,
+      "expected_tax_cents": 0,
+      "platform_tax_cents": 0,
+      "status": "released",
+      "submission_no": "EQ-003",
+      "tax_difference_cents": 0,
+      "version": 3
+    }
+  ],
+  "tax_differences": [
+    {
+      "business_date": "2026-12-27",
+      "callback_tax_cents": 9999,
+      "declaration_no": "CLR-EQ-001-0001-01",
+      "difference_cents": 6295,
+      "event_id": "EQ-EVT-1",
+      "expected_tax_cents": 3704
+    }
+  ],
+  "tax_quote": {
+    "tax_cents": 3704,
+    "tax_rate_bp": 300
+  }
+}
