@@ -23,7 +23,7 @@
 | 2 未定义业务错误码 | 旧 2 例在只改未成文 code 的合规实现上 2 failed | 新 32 例在合规错误码变体上 32 passed | `evidence/round2/defect2-before-pytest.txt`、`defect2-after-pytest.txt` |
 | 3 内部 CSS 类名 | 旧 UI 例在只改 `status`→`badge` 类名的合规实现上 1 failed | 新 32 例在同变体上 32 passed | `evidence/round2/defect3-before-pytest.txt`、`defect3-after-pytest.txt` |
 | 4 三个详情按钮未测 | 旧 32 例在按钮 onClick 全空转的实现上 32 passed（漏放） | 新 32 例在同一空转变体上 1 failed, 31 passed（UI 例失败） | `evidence/round2/defect4-before-pytest.txt`、`defect4-after-pytest.txt` |
-| 5 文档引用远程不存在的 main | 旧 EVIDENCE 的基线命令为 `git checkout main` | 命令改为 `git checkout review-p19081`；README 不再把 main 列为基线分支 | 本文件、`README.md`、§7 |
+| 5 文档引用远程不存在的 main | 旧 EVIDENCE 把远程不存在的 `main` 写成基线分支 | 基线分支改为公开存在的 `review-p19081`，README 不再把 `main` 列为基线分支 | 本文件、`README.md`、§7 |
 
 ## 2. 环境与版本原始输出
 
