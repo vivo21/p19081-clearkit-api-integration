@@ -384,7 +384,7 @@ async function main() {
     ];
     await shot(
       "08-draft-submitted.png",
-      "详情操作「提交这张草稿」结束态：草稿 SHOT-DRAFT-01 提交成功，受理号 SHOT-… 在详情可见，「提交这张草稿」按钮消失，状态变为已申报。",
+      "详情操作「提交这张草稿」结束态：草稿 SHOT-DRAFT-01 提交成功，新受理号在详情可见，「提交这张草稿」按钮消失，状态变为已申报。",
       draftAssertions,
     );
 

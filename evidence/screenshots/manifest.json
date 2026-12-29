@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-12-29T19:07:43.546Z",
+  "captured_at": "2026-12-29T19:51:59.869Z",
   "viewport": {
     "width": 1440,
     "height": 900
@@ -73,8 +73,8 @@
       "caption": "新建申报填写态：申报号 SHOT-SPLIT-01、订单号 SHOT-ORD-01、中州关区、HS-0002、金额 90000.00 元、业务日期 2026-12-27；该金额超过中州关区单票限额，用于触发自动拆单。",
       "width": 1440,
       "height": 900,
-      "bytes": 302198,
-      "sha256": "e5348220c4c59aa2571b077a1e5e8cd8eb4bf749559572e207024fd09b5d8c25",
+      "bytes": 302196,
+      "sha256": "8340b02b274d47e0dbf0d6855470dfa5701049a4b9e8dc98b336d747a5167873",
       "assertions": [
         {
           "assertion": "申报号已填写",
@@ -170,8 +170,8 @@
       "caption": "失败反馈：HS-0001 在北岭关区受限，提交返回 422 并在表单下方显示中文错误「该商品编码在目的关区受限」；已填字段保留供修改。",
       "width": 1440,
       "height": 900,
-      "bytes": 330822,
-      "sha256": "39e959d2ab62f4535ace6014bc7f0ff9eda4bd5a598ab07de67d9181f2f8c772",
+      "bytes": 330860,
+      "sha256": "746f4c5836c707d880ae8b6f0ebfc17aee719e9cb3b59d60057e34556fe940dd",
       "assertions": [
         {
           "assertion": "页面显示目的关区受限的中文错误",
@@ -197,8 +197,8 @@
       "caption": "状态流转终态：第一份申报收到已验证的 v3 放行回执后，页面刷新显示「已放行」、第 3 版与原受理号；签名、版本单调与页面刷新全链路可见。",
       "width": 1440,
       "height": 900,
-      "bytes": 317326,
-      "sha256": "37238e36a93972a7c8c2b911e138e1d3a359e9e66e8db1cf4baf93748f471b5c",
+      "bytes": 317338,
+      "sha256": "b319da55eea6658abbbace7023fafda33415bc6f37a2eb752781a619a3f73b2f",
       "assertions": [
         {
           "assertion": "详情状态变为已放行",
@@ -214,6 +214,75 @@
         },
         {
           "assertion": "台账和详情展示已放行中文标签",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/08-draft-submitted.png",
+      "caption": "详情操作「提交这张草稿」结束态：草稿 SHOT-DRAFT-01 提交成功，新受理号在详情可见，「提交这张草稿」按钮消失，状态变为已申报。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 327676,
+      "sha256": "c54dc43d07ff2ddfb30d187005c462dbcf8969f124750ffcf424c18bfaeaeea3",
+      "assertions": [
+        {
+          "assertion": "点击提交草稿后后端状态变为已申报并取得受理号",
+          "ok": true
+        },
+        {
+          "assertion": "提交草稿按钮在提交后消失",
+          "ok": true
+        },
+        {
+          "assertion": "页面显示草稿提交后的受理号",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/09-sync-released.png",
+      "caption": "详情操作「同步回执」结束态：平台回执更新为 v2 已放行后点击同步，申报单由已申报变为已放行 v2，页面显示中文状态与版本；SHOT-SYNC-01。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 317694,
+      "sha256": "837bb21cf689eb2f8671dc4557dc147f6f84aa4d784e9322a24b529d08a1655a",
+      "assertions": [
+        {
+          "assertion": "点击同步回执后后端状态变为已放行 v2",
+          "ok": true
+        },
+        {
+          "assertion": "页面可见已放行中文状态",
+          "ok": true
+        },
+        {
+          "assertion": "详情显示同步后的第 2 版",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/10-supplement-resent.png",
+      "caption": "详情操作「补资料并重提」结束态：查验中的 SHOT-SUP-01 点击补资料并重提，状态回到已申报、版本递增为 v3，页面显示第 3 版且补资料按钮消失。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 327086,
+      "sha256": "f2e5f49fc1e8a7623ef57d9d065f70c1b05569e378de3619fe1982556bb936b0",
+      "assertions": [
+        {
+          "assertion": "点击补资料并重提后状态回到已申报且版本由 v2 递增到 v3",
+          "ok": true
+        },
+        {
+          "assertion": "补资料并重提按钮在重提后消失",
+          "ok": true
+        },
+        {
+          "assertion": "页面显示补资料重提后的第 3 版",
           "ok": true
         }
       ],
