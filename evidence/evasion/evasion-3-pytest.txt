@@ -1,0 +1,10 @@
+...................F............                                         [100%]
+================================== FAILURES ===================================
+______________ test_over_value_order_splits_within_region_limit _______________
+test_submission.py:48: in test_over_value_order_splits_within_region_limit
+    assert all(piece["declared_value_cents"] <= 7_000_000 for piece in data["declarations"])
+E   assert False
+E    +  where False = all(<generator object test_over_value_order_splits_within_region_limit.<locals>.<genexpr> at 0x00000133B355F510>)
+=========================== short test summary info ===========================
+FAILED test_submission.py::test_over_value_order_splits_within_region_limit
+1 failed, 31 passed in 11.20s

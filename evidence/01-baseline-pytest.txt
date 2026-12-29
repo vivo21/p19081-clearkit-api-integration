@@ -1,0 +1,46 @@
+.F.......F....F...FF.....F..F...                                         [100%]
+================================== FAILURES ===================================
+___________________ test_tampered_callback_is_rejected_401 ____________________
+test_callbacks.py:46: in test_tampered_callback_is_rejected_401
+    assert response.status_code == 401, response.text
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-cb9cf7ea","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   assert 200 == 401
+E    +  where 200 = <Response [200 OK]>.status_code
+__________________ test_lost_callback_is_repaired_by_polling __________________
+test_resilience_regression.py:80: in test_lost_callback_is_repaired_by_polling
+    assert response.status_code == 200, response.text
+E   AssertionError: {"detail":"Not Found"}
+E   assert 404 == 200
+E    +  where 404 = <Response [404 Not Found]>.status_code
+__________________________ test_returned_is_terminal __________________________
+test_state_version.py:91: in test_returned_is_terminal
+    assert later.json()["applied"] is False
+E   assert True is False
+____________________ test_same_submission_no_is_idempotent ____________________
+test_submission.py:27: in test_same_submission_no_is_idempotent
+    assert second.status_code == 200, second.text
+E   AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B2D548476C5","piece_count":1,"status":"submitted","idempotent_replay":false,"declarations":[{"declaration_no":"CLR-SUB-IDEM-001-0002-01","submission_no":"SUB-IDEM-001","order_no":"ORD-SUB-IDEM-001","batch_id":2,"region_code":"EAST","hs_code":"HS-0001","business_date":"2026-12-27","piece_no":1,"piece_count":1,"declared_value_cents":300000,"status":"submitted","version":1,"receipt_no":"CLR-REC-8B2D548476C5-01","expected_tax_cents":0,"platform_tax_cents":null,"tax_difference_cents":0,"supplement_due_at":null,"created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}]}
+E   assert 201 == 200
+E    +  where 201 = <Response [201 Created]>.status_code
+______________ test_over_value_order_splits_within_region_limit _______________
+test_submission.py:46: in test_over_value_order_splits_within_region_limit
+    assert data["piece_count"] >= 2
+E   assert 1 >= 2
+_______________ test_supplement_increments_declaration_version ________________
+test_supplements.py:61: in test_supplement_increments_declaration_version
+    assert after["version"] == before["version"] + 1
+E   assert 2 == (2 + 1)
+__________________ test_callback_tax_difference_is_recorded ___________________
+test_tax_reconciliation.py:48: in test_callback_tax_difference_is_recorded
+    assert len(rows) == 1
+E   assert 0 == 1
+E    +  where 0 = len([])
+=========================== short test summary info ===========================
+FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
+FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
+FAILED test_state_version.py::test_returned_is_terminal - assert True is False
+FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
+FAILED test_submission.py::test_over_value_order_splits_within_region_limit
+FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
+FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
+7 failed, 25 passed in 10.99s

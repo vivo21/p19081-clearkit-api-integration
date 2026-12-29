@@ -1,0 +1,1089 @@
+diff --git a/clearkit/api/alembic/versions/0002_hardening.py b/clearkit/api/alembic/versions/0002_hardening.py
+new file mode 100644
+index 0000000..54333f5
+--- /dev/null
++++ b/clearkit/api/alembic/versions/0002_hardening.py
+@@ -0,0 +1,33 @@
++"""harden submission idempotency
++
++Revision ID: 0002_hardening
++Revises: 0001_initial
++Create Date: 2026-12-30
++"""
++from __future__ import annotations
++
++from alembic import op
++
++revision = "0002_hardening"
++down_revision = "0001_initial"
++branch_labels = None
++depends_on = None
++
++
++def upgrade() -> None:
++    op.drop_index("ix_submission_batches_submission_no", table_name="submission_batches")
++    op.create_index(
++        "ix_submission_batches_submission_no",
++        "submission_batches",
++        ["submission_no"],
++        unique=True,
++    )
++
++
++def downgrade() -> None:
++    op.drop_index("ix_submission_batches_submission_no", table_name="submission_batches")
++    op.create_index(
++        "ix_submission_batches_submission_no",
++        "submission_batches",
++        ["submission_no"],
++    )
+diff --git a/clearkit/api/app/models.py b/clearkit/api/app/models.py
+index 6af0004..63d97ad 100644
+--- a/clearkit/api/app/models.py
++++ b/clearkit/api/app/models.py
+@@ -33,7 +33,7 @@ class SubmissionBatch(Base):
+     __tablename__ = "submission_batches"
+ 
+     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+-    submission_no: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
++    submission_no: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+     order_no: Mapped[str] = mapped_column(String(64), nullable=False)
+     region_code: Mapped[str] = mapped_column(String(24), nullable=False)
+     hs_code: Mapped[str] = mapped_column(String(32), nullable=False)
+diff --git a/clearkit/api/app/routers/callbacks.py b/clearkit/api/app/routers/callbacks.py
+index 866f00b..8046a5e 100644
+--- a/clearkit/api/app/routers/callbacks.py
++++ b/clearkit/api/app/routers/callbacks.py
+@@ -1,12 +1,12 @@
+ from __future__ import annotations
+ 
+-from fastapi import APIRouter, Depends, Request
++from fastapi import APIRouter, Depends, HTTPException, Request
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.clock import logical_now
+ from app.db import get_session
+ from app.schemas import CallbackAck, CallbackEventOut
+-from app.services import core
++from app.services import core, signing
+ 
+ router = APIRouter(prefix="/api/v1", tags=["回执"])
+ 
+@@ -17,6 +17,11 @@ async def customs_callback(
+ ) -> CallbackAck:
+     raw_body = await request.body()
+     signature = request.headers.get("X-ClearKit-Signature", "")
++    if not signing.verify_signature(raw_body, signature):
++        raise HTTPException(
++            status_code=401,
++            detail={"code": "callback_signature_invalid", "message": "回执签名无效"},
++        )
+     return await core.process_callback(session, raw_body, signature, logical_now(request))
+ 
+ 
+diff --git a/clearkit/api/app/routers/declarations.py b/clearkit/api/app/routers/declarations.py
+index 58e2bb7..0c7d880 100644
+--- a/clearkit/api/app/routers/declarations.py
++++ b/clearkit/api/app/routers/declarations.py
+@@ -14,7 +14,7 @@ from app.schemas import (
+     SupplementCreate,
+     TaxDifferenceOut,
+ )
+-from app.services import core
++from app.services import core, sync
+ 
+ router = APIRouter(prefix="/api/v1", tags=["申报"])
+ 
+@@ -79,6 +79,15 @@ async def add_supplement(
+     )
+ 
+ 
++@router.post("/declarations/{declaration_no}/sync", response_model=DeclarationOut)
++async def sync_receipt(
++    declaration_no: str,
++    request: Request,
++    session: AsyncSession = Depends(get_session),
++) -> DeclarationOut:
++    return await sync.sync_declaration(session, declaration_no, logical_now(request))
++
++
+ @router.get("/tax-differences", response_model=list[TaxDifferenceOut])
+ async def tax_differences(
+     declaration_no: str | None = None,
+diff --git a/clearkit/api/app/routers/maintenance.py b/clearkit/api/app/routers/maintenance.py
+index 1c60173..e2e1cc3 100644
+--- a/clearkit/api/app/routers/maintenance.py
++++ b/clearkit/api/app/routers/maintenance.py
+@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
+ from app.clock import logical_now
+ from app.db import get_session
+ from app.schemas import ExpireRequest, ReconciliationReport
+-from app.services import core
++from app.services import core, reconciliation as recon_service
+ 
+ router = APIRouter(prefix="/api/v1", tags=["维护与对账"])
+ 
+@@ -27,4 +27,4 @@ async def expire_supplements(
+ async def reconciliation(
+     business_date: dt.date, session: AsyncSession = Depends(get_session)
+ ) -> ReconciliationReport:
+-    return await core.reconcile(session, business_date)
++    return await recon_service.build_report(session, business_date)
+diff --git a/clearkit/api/app/services/core.py b/clearkit/api/app/services/core.py
+index dd1a2ea..2ecb02e 100644
+--- a/clearkit/api/app/services/core.py
++++ b/clearkit/api/app/services/core.py
+@@ -1,8 +1,4 @@
+-"""ClearKit 申报服务核心。
+-
+-初始工作区故意保留三类与中标承诺对应的缺口：申报提交没有服务端幂等、
+-超值订单不自动拆单、回执入口没有验签。verifier 的基线失败账在 EVIDENCE.md。
+-"""
++"""ClearKit 申报服务核心。"""
+ from __future__ import annotations
+ 
+ import asyncio
+@@ -26,9 +22,9 @@ from app.models import (
+     PlatformCircuit,
+     Region,
+     SubmissionBatch,
+-    SupplementRecord,
+     TaxDifference,
+ )
++from app.services import idempotency, reconciliation, state_machine, supplements, splitting, tax
+ from app.schemas import (
+     BatchOut,
+     CallbackAck,
+@@ -45,7 +41,6 @@ from app.schemas import (
+ )
+ 
+ STATUS_VALUES = ("draft", "submitted", "inspecting", "released", "rejected", "returned")
+-TERMINAL_BASELINE = {"released", "rejected"}
+ 
+ 
+ def as_utc(value: dt.datetime) -> dt.datetime:
+@@ -74,23 +69,6 @@ def request_fingerprint(payload: DeclarationCreate, business_date: dt.date) -> s
+     ).hexdigest()
+ 
+ 
+-def _split_amounts(total_cents: int, limit_cents: int) -> list[int]:
+-    """初始实现：整单提交，不做自动拆单。"""
+-    return [total_cents]
+-
+-
+-def _transition_allowed(current: str, target: str) -> bool:
+-    allowed = {
+-        "draft": {"submitted"},
+-        "submitted": {"inspecting", "released", "rejected", "returned"},
+-        "inspecting": {"inspecting", "released", "rejected", "returned"},
+-        "released": set(),
+-        "rejected": set(),
+-        "returned": {"inspecting", "released", "rejected"},
+-    }
+-    return target in allowed.get(current, set())
+-
+-
+ async def _load_batch_out(
+     session: AsyncSession, batch: SubmissionBatch, replay: bool = False
+ ) -> BatchOut:
+@@ -160,7 +138,13 @@ async def create_batch(
+     now = as_utc(now)
+     region, hs = await _validate_submission(session, payload)
+     business_date = payload.business_date or now.date()
+-    amounts = _split_amounts(payload.declared_value_cents, region.max_declared_value_cents)
++    fingerprint = request_fingerprint(payload, business_date)
++    existing = await idempotency.find_existing(session, payload.submission_no, fingerprint)
++    if existing is not None:
++        return await _load_batch_out(session, existing, replay=True)
++    amounts = splitting.split_amounts(
++        payload.declared_value_cents, region.max_declared_value_cents
++    )
+     batch = SubmissionBatch(
+         submission_no=payload.submission_no,
+         order_no=payload.order_no,
+@@ -168,7 +152,7 @@ async def create_batch(
+         hs_code=hs.code,
+         total_value_cents=payload.declared_value_cents,
+         business_date=business_date,
+-        request_fingerprint=request_fingerprint(payload, business_date),
++        request_fingerprint=fingerprint,
+         receipt_no=None,
+         piece_count=len(amounts),
+         status="draft",
+@@ -473,30 +457,31 @@ async def process_callback(
+     if hs is None:
+         raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
+ 
+-    # 初始实现：未校验 X-ClearKit-Signature。
+     applied = False
+-    if declaration.status in TERMINAL_BASELINE:
+-        outcome = "terminal_state"
+-    elif payload.version < declaration.version:
+-        outcome = "stale_version"
+-    elif payload.version == declaration.version:
+-        outcome = "duplicate_version"
+-    elif not _transition_allowed(declaration.status, payload.status):
+-        outcome = "invalid_transition"
+-    else:
++    business_date = payload.business_date or callback_timestamp.date()
++    outcome = state_machine.decide(
++        declaration.status, declaration.version, payload.status, payload.version
++    )
++    if outcome == "applied":
+         applied = True
+-        outcome = "applied"
+         declaration.status = payload.status
+         declaration.version = payload.version
+         declaration.updated_at = now
+         expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
+         declaration.expected_tax_cents = expected
+         declaration.platform_tax_cents = payload.tax_cents
+-        declaration.tax_difference_cents = payload.tax_cents - expected
++        declaration.tax_difference_cents = await tax.record_difference(
++            session,
++            declaration_no=declaration.declaration_no,
++            event_id=payload.event_id,
++            expected_tax_cents=expected,
++            callback_tax_cents=payload.tax_cents,
++            business_date=business_date,
++            now=now,
++        )
+         if payload.status == "inspecting" and payload.supplement_due_at is not None:
+             declaration.supplement_due_at = as_utc(payload.supplement_due_at)
+ 
+-    business_date = payload.business_date or callback_timestamp.date()
+     event = CallbackEvent(
+         event_id=payload.event_id,
+         declaration_no=declaration.declaration_no,
+@@ -559,24 +544,7 @@ async def supplement_declaration(
+             status_code=409,
+             detail={"code": "invalid_state", "message": "只有查验中的申报单可以补资料"},
+         )
+-    documents = [item.strip() for item in payload.documents if item.strip()]
+-    missing = [name for name in settings.required_documents if name not in documents]
+-    if missing:
+-        raise HTTPException(
+-            status_code=422,
+-            detail={"code": "missing_documents", "message": "缺少补件：" + "、".join(missing)},
+-        )
+-    session.add(
+-        SupplementRecord(
+-            declaration_no=declaration.declaration_no,
+-            version=declaration.version,
+-            documents=documents,
+-            note=payload.note,
+-            created_at=now,
+-        )
+-    )
+-    declaration.status = "submitted"
+-    declaration.updated_at = now
++    await supplements.apply_supplement(session, declaration, payload, now)
+     await session.commit()
+     await session.refresh(declaration)
+     return DeclarationOut.model_validate(declaration)
+diff --git a/clearkit/api/app/services/idempotency.py b/clearkit/api/app/services/idempotency.py
+new file mode 100644
+index 0000000..fce9055
+--- /dev/null
++++ b/clearkit/api/app/services/idempotency.py
+@@ -0,0 +1,27 @@
++"""申报提交服务端幂等查询。"""
++from __future__ import annotations
++
++from fastapi import HTTPException
++from sqlalchemy import select
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.models import SubmissionBatch
++
++
++async def find_existing(
++    session: AsyncSession, submission_no: str, fingerprint: str
++) -> SubmissionBatch | None:
++    result = await session.execute(
++        select(SubmissionBatch)
++        .where(SubmissionBatch.submission_no == submission_no)
++        .order_by(SubmissionBatch.id)
++    )
++    batch = result.scalars().first()
++    if batch is None:
++        return None
++    if batch.request_fingerprint != fingerprint:
++        raise HTTPException(
++            status_code=409,
++            detail={"code": "submission_payload_conflict", "message": "申报号已存在且内容不一致"},
++        )
++    return batch
+diff --git a/clearkit/api/app/services/reconciliation.py b/clearkit/api/app/services/reconciliation.py
+new file mode 100644
+index 0000000..bdea912
+--- /dev/null
++++ b/clearkit/api/app/services/reconciliation.py
+@@ -0,0 +1,89 @@
++"""日终对账：缺回执、金额差、状态差三类互不吞并的集合。"""
++from __future__ import annotations
++
++import datetime as dt
++
++from sqlalchemy import select
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.models import CallbackEvent, Declaration
++from app.schemas import ReconciliationItem, ReconciliationReport
++
++
++async def build_report(session: AsyncSession, business_date: dt.date) -> ReconciliationReport:
++    declarations = list(
++        (
++            await session.execute(
++                select(Declaration)
++                .where(Declaration.business_date == business_date, Declaration.status != "draft")
++                .order_by(Declaration.declaration_no)
++            )
++        )
++        .scalars()
++        .all()
++    )
++    by_no = {item.declaration_no: item for item in declarations}
++    events = list(
++        (
++            await session.execute(
++                select(CallbackEvent)
++                .where(
++                    CallbackEvent.declaration_no.in_(by_no.keys()),
++                    CallbackEvent.business_date == business_date,
++                )
++                .order_by(CallbackEvent.version, CallbackEvent.id)
++            )
++        )
++        .scalars()
++        .all()
++    )
++    latest: dict[str, CallbackEvent] = {}
++    for event in events:
++        latest[event.declaration_no] = event
++
++    missing_items: list[ReconciliationItem] = []
++    amount_items: list[ReconciliationItem] = []
++    status_items: list[ReconciliationItem] = []
++    for declaration in declarations:
++        event = latest.get(declaration.declaration_no)
++        if event is None:
++            missing_items.append(
++                ReconciliationItem(
++                    declaration_no=declaration.declaration_no,
++                    submission_no=declaration.submission_no,
++                    order_no=declaration.order_no,
++                    declared_value_cents=declaration.declared_value_cents,
++                    latest_callback_value_cents=None,
++                    latest_callback_status=None,
++                    declaration_status=declaration.status,
++                    latest_callback_version=None,
++                )
++            )
++            continue
++        item = ReconciliationItem(
++            declaration_no=declaration.declaration_no,
++            submission_no=declaration.submission_no,
++            order_no=declaration.order_no,
++            declared_value_cents=declaration.declared_value_cents,
++            latest_callback_value_cents=event.declared_value_cents,
++            latest_callback_status=event.status,
++            declaration_status=declaration.status,
++            latest_callback_version=event.version,
++        )
++        if event.declared_value_cents != declaration.declared_value_cents:
++            amount_items.append(item)
++        if event.status != declaration.status:
++            status_items.append(item)
++    return ReconciliationReport(
++        business_date=business_date,
++        counts={
++            "missing_receipt": len(missing_items),
++            "amount_difference": len(amount_items),
++            "status_difference": len(status_items),
++        },
++        items={
++            "missing_receipt": missing_items,
++            "amount_difference": amount_items,
++            "status_difference": status_items,
++        },
++    )
+diff --git a/clearkit/api/app/services/signing.py b/clearkit/api/app/services/signing.py
+new file mode 100644
+index 0000000..dd5747f
+--- /dev/null
++++ b/clearkit/api/app/services/signing.py
+@@ -0,0 +1,16 @@
++"""回执 HMAC-SHA256 验签。签名头格式：sha256=<hex>。"""
++from __future__ import annotations
++
++import hashlib
++import hmac
++
++from app.config import settings
++
++
++def verify_signature(raw_body: bytes, signature: str) -> bool:
++    if not signature or not signature.startswith("sha256="):
++        return False
++    expected = "sha256=" + hmac.new(
++        settings.callback_secret.encode("utf-8"), raw_body, hashlib.sha256
++    ).hexdigest()
++    return hmac.compare_digest(expected, signature)
+diff --git a/clearkit/api/app/services/splitting.py b/clearkit/api/app/services/splitting.py
+new file mode 100644
+index 0000000..b20f958
+--- /dev/null
++++ b/clearkit/api/app/services/splitting.py
+@@ -0,0 +1,13 @@
++"""超值订单拆单：前 N-1 份顶满限额，末份收余数，合计严格守恒。"""
++from __future__ import annotations
++
++
++def split_amounts(total_cents: int, limit_cents: int) -> list[int]:
++    if total_cents <= 0 or limit_cents <= 0:
++        raise ValueError("total and limit must be positive")
++    if total_cents <= limit_cents:
++        return [total_cents]
++    count = (total_cents + limit_cents - 1) // limit_cents
++    amounts = [limit_cents] * (count - 1)
++    amounts.append(total_cents - limit_cents * (count - 1))
++    return amounts
+diff --git a/clearkit/api/app/services/state_machine.py b/clearkit/api/app/services/state_machine.py
+new file mode 100644
+index 0000000..baf29e7
+--- /dev/null
++++ b/clearkit/api/app/services/state_machine.py
+@@ -0,0 +1,24 @@
++"""回执状态机：终态、版本单调与合法迁移。"""
++from __future__ import annotations
++
++TERMINAL_STATES = frozenset({"released", "rejected", "returned"})
++ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
++    "draft": frozenset({"submitted"}),
++    "submitted": frozenset({"inspecting", "released", "rejected", "returned"}),
++    "inspecting": frozenset({"inspecting", "released", "rejected", "returned"}),
++    "released": frozenset(),
++    "rejected": frozenset(),
++    "returned": frozenset(),
++}
++
++
++def decide(current_status: str, current_version: int, new_status: str, new_version: int) -> str:
++    if current_status in TERMINAL_STATES:
++        return "terminal_state"
++    if new_version < current_version:
++        return "stale_version"
++    if new_version == current_version:
++        return "duplicate_version"
++    if new_status not in ALLOWED_TRANSITIONS.get(current_status, frozenset()):
++        return "invalid_transition"
++    return "applied"
+diff --git a/clearkit/api/app/services/supplements.py b/clearkit/api/app/services/supplements.py
+new file mode 100644
+index 0000000..02f2fcb
+--- /dev/null
++++ b/clearkit/api/app/services/supplements.py
+@@ -0,0 +1,39 @@
++"""补资料重提：校验必交单证、版本递增并落一条补件记录。"""
++from __future__ import annotations
++
++import datetime as dt
++
++from fastapi import HTTPException
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.config import settings
++from app.models import Declaration, SupplementRecord
++from app.schemas import SupplementCreate
++
++
++async def apply_supplement(
++    session: AsyncSession,
++    declaration: Declaration,
++    payload: SupplementCreate,
++    now: dt.datetime,
++) -> None:
++    documents = [item.strip() for item in payload.documents if item.strip()]
++    missing = [name for name in settings.required_documents if name not in documents]
++    if missing:
++        raise HTTPException(
++            status_code=422,
++            detail={"code": "missing_documents", "message": "缺少补件：" + "、".join(missing)},
++        )
++    new_version = declaration.version + 1
++    session.add(
++        SupplementRecord(
++            declaration_no=declaration.declaration_no,
++            version=new_version,
++            documents=documents,
++            note=payload.note,
++            created_at=now,
++        )
++    )
++    declaration.status = "submitted"
++    declaration.version = new_version
++    declaration.updated_at = now
+diff --git a/clearkit/api/app/services/sync.py b/clearkit/api/app/services/sync.py
+new file mode 100644
+index 0000000..a0093a5
+--- /dev/null
++++ b/clearkit/api/app/services/sync.py
+@@ -0,0 +1,110 @@
++"""丢回执时的主动轮询补齐。"""
++from __future__ import annotations
++
++import datetime as dt
++import json
++
++import httpx
++from fastapi import HTTPException
++from sqlalchemy import select
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.config import settings
++from app.models import CallbackEvent, Declaration, HsCode
++from app.schemas import DeclarationOut
++from app.services import core, state_machine, tax
++
++
++async def sync_declaration(
++    session: AsyncSession, declaration_no: str, now: dt.datetime
++) -> DeclarationOut:
++    declaration = (
++        await session.execute(
++            select(Declaration).where(Declaration.declaration_no == declaration_no)
++        )
++    ).scalar_one_or_none()
++    if declaration is None:
++        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "申报单不存在"})
++    try:
++        async with httpx.AsyncClient(
++            base_url=settings.platform_url, timeout=settings.platform_timeout_seconds
++        ) as client:
++            response = await client.get(f"/v1/declarations/{declaration_no}")
++    except httpx.HTTPError as exc:
++        raise HTTPException(
++            status_code=502,
++            detail={"code": "platform_unavailable", "message": f"清关平台暂不可用：{exc}"},
++        ) from exc
++    if response.status_code == 404:
++        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "平台没有该申报单"})
++    if response.status_code >= 400:
++        raise HTTPException(
++            status_code=502,
++            detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
++        )
++    data = response.json()
++    version = int(data.get("version", 1))
++    target_status = str(data.get("status", "submitted"))
++    if target_status not in {"draft", "submitted", "inspecting", "released", "rejected", "returned"}:
++        raise HTTPException(status_code=502, detail={"code": "platform_bad_receipt", "message": "平台回执状态非法"})
++    declared_value = int(data.get("declared_value_cents", declaration.declared_value_cents))
++    tax_cents = int(data.get("tax_cents", declaration.expected_tax_cents))
++    business_date = (
++        dt.date.fromisoformat(data["business_date"])
++        if data.get("business_date")
++        else declaration.business_date
++    )
++    outcome = state_machine.decide(declaration.status, declaration.version, target_status, version)
++    applied = outcome == "applied"
++    event_id = f"POLL-{declaration_no}-V{version}"
++    existing = (
++        await session.execute(select(CallbackEvent).where(CallbackEvent.event_id == event_id))
++    ).scalar_one_or_none()
++    if existing is None:
++        raw_body = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
++        if applied:
++            hs = await session.get(HsCode, declaration.hs_code)
++            if hs is None:
++                raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
++            declaration.status = target_status
++            declaration.version = version
++            declaration.updated_at = now
++            expected = core.calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
++            declaration.expected_tax_cents = expected
++            declaration.platform_tax_cents = tax_cents
++            declaration.tax_difference_cents = await tax.record_difference(
++                session,
++                declaration_no=declaration.declaration_no,
++                event_id=event_id,
++                expected_tax_cents=expected,
++                callback_tax_cents=tax_cents,
++                business_date=business_date,
++                now=now,
++            )
++            if target_status == "inspecting" and data.get("supplement_due_at"):
++                declaration.supplement_due_at = core.as_utc(dt.datetime.fromisoformat(data["supplement_due_at"]))
++        session.add(
++            CallbackEvent(
++                event_id=event_id,
++                declaration_no=declaration.declaration_no,
++                nonce=f"POLL-NONCE-{declaration_no}-{version}",
++                version=version,
++                status=target_status,
++                declared_value_cents=declared_value,
++                tax_cents=tax_cents,
++                callback_timestamp=now,
++                received_at=now,
++                business_date=business_date,
++                source="poll",
++                raw_body=raw_body,
++                signature="",
++                applied=applied,
++                outcome=outcome,
++                supplement_due_at=core.as_utc(dt.datetime.fromisoformat(data["supplement_due_at"]))
++                if data.get("supplement_due_at")
++                else None,
++            )
++        )
++        await session.commit()
++    await session.refresh(declaration)
++    return DeclarationOut.model_validate(declaration)
+diff --git a/clearkit/api/app/services/tax.py b/clearkit/api/app/services/tax.py
+new file mode 100644
+index 0000000..5a99845
+--- /dev/null
++++ b/clearkit/api/app/services/tax.py
+@@ -0,0 +1,34 @@
++"""税费差异记录。"""
++from __future__ import annotations
++
++import datetime as dt
++
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.models import TaxDifference
++
++
++async def record_difference(
++    session: AsyncSession,
++    *,
++    declaration_no: str,
++    event_id: str,
++    expected_tax_cents: int,
++    callback_tax_cents: int,
++    business_date: dt.date,
++    now: dt.datetime,
++) -> int:
++    difference = callback_tax_cents - expected_tax_cents
++    if difference != 0:
++        session.add(
++            TaxDifference(
++                declaration_no=declaration_no,
++                event_id=event_id,
++                expected_tax_cents=expected_tax_cents,
++                callback_tax_cents=callback_tax_cents,
++                difference_cents=difference,
++                business_date=business_date,
++                created_at=now,
++            )
++        )
++    return difference
+diff --git a/clearkit/web/src/App.tsx b/clearkit/web/src/App.tsx
+index 9dd9461..8929daa 100644
+--- a/clearkit/web/src/App.tsx
++++ b/clearkit/web/src/App.tsx
+@@ -11,6 +11,7 @@ import {
+   type Region,
+   type Status,
+ } from "./api";
++import DeclarationDetail from "./components/DeclarationDetail";
+ 
+ const STATUS_OPTIONS: Status[] = ["submitted", "inspecting", "released", "rejected", "returned"];
+ 
+@@ -46,6 +47,7 @@ export default function App() {
+   const [loadError, setLoadError] = useState<string | null>(null);
+   const [loading, setLoading] = useState(true);
+   const [submitting, setSubmitting] = useState(false);
++  const [detailBusy, setDetailBusy] = useState(false);
+   const [statusFilter, setStatusFilter] = useState("");
+   const [regionFilter, setRegionFilter] = useState("");
+   const [form, setForm] = useState({
+@@ -169,6 +171,7 @@ export default function App() {
+     if (!selected || selected.status !== "draft") return;
+     setFormError(null);
+     setToast(null);
++    setDetailBusy(true);
+     try {
+       const updated = await api.submit(selected.declaration_no);
+       setSelected(updated);
+@@ -176,6 +179,44 @@ export default function App() {
+       await fetchList();
+     } catch (error) {
+       setFormError(error instanceof Error ? error.message : "提交草稿失败");
++    } finally {
++      setDetailBusy(false);
++    }
++  }
++
++  async function syncSelected(declarationNo: string) {
++    setFormError(null);
++    setToast(null);
++    setDetailBusy(true);
++    try {
++      const updated = await api.sync(declarationNo);
++      setSelected(updated);
++      setToast(updated.status === "released" ? "回执同步成功，申报已放行" : "回执已同步");
++      await fetchList();
++    } catch (error) {
++      setFormError(error instanceof Error ? error.message : "同步回执失败");
++    } finally {
++      setDetailBusy(false);
++    }
++  }
++
++  async function supplementSelected(declarationNo: string) {
++    setFormError(null);
++    setToast(null);
++    setDetailBusy(true);
++    try {
++      const updated = await api.supplement(
++        declarationNo,
++        ["invoice", "packing_list"],
++        "界面补资料重提",
++      );
++      setSelected(updated);
++      setToast("补资料已重提，版本已递增");
++      await fetchList();
++    } catch (error) {
++      setFormError(error instanceof Error ? error.message : "补资料重提失败");
++    } finally {
++      setDetailBusy(false);
+     }
+   }
+ 
+@@ -460,103 +501,15 @@ export default function App() {
+           </div>
+         </section>
+ 
+-        <aside className="card detail-card" aria-label="申报详情">
+-          <div className="card-heading">
+-            <div>
+-              <span className="eyebrow">单票详情</span>
+-              <h2>{selected ? "申报详情" : "尚未选择申报单"}</h2>
+-            </div>
+-            {selected && <StatusBadge status={selected.status} />}
+-          </div>
+-
+-          {!selected ? (
+-            <div className="empty-detail">
+-              <div className="empty-illustration">CK</div>
+-              <p>从中间台账选择一张申报单，或在左侧提交新的清关申报。</p>
+-              <ul>
+-                <li>查看受理号与回执版本</li>
+-                <li>核对试算税费与平台税费差异</li>
+-                <li>查验中的申报可补资料重提</li>
+-              </ul>
+-            </div>
+-          ) : (
+-            <div className="detail-body">
+-              <div className="detail-hero">
+-                <span>申报单号</span>
+-                <strong>{selected.declaration_no}</strong>
+-                <p>第 {selected.piece_no} / {selected.piece_count} 份</p>
+-              </div>
+-              <dl className="detail-grid">
+-                <div>
+-                  <dt>申报号</dt>
+-                  <dd>{selected.submission_no}</dd>
+-                </div>
+-                <div>
+-                  <dt>订单号</dt>
+-                  <dd>{selected.order_no}</dd>
+-                </div>
+-                <div>
+-                  <dt>目的关区</dt>
+-                  <dd>{regionNames[selected.region_code] ?? selected.region_code}</dd>
+-                </div>
+-                <div>
+-                  <dt>商品编码</dt>
+-                  <dd>{selected.hs_code}</dd>
+-                </div>
+-                <div>
+-                  <dt>商品名称</dt>
+-                  <dd>{selectedHs?.name ?? "—"}</dd>
+-                </div>
+-                <div>
+-                  <dt>税率</dt>
+-                  <dd>{selectedHs ? formatRate(selectedHs.tax_rate_bp) : "—"}</dd>
+-                </div>
+-                <div>
+-                  <dt>申报金额</dt>
+-                  <dd>{formatMoney(selected.declared_value_cents)}</dd>
+-                </div>
+-                <div>
+-                  <dt>版本</dt>
+-                  <dd>第 {selected.version} 版</dd>
+-                </div>
+-                <div>
+-                  <dt>受理号</dt>
+-                  <dd>{selected.receipt_no ?? "待平台受理"}</dd>
+-                </div>
+-                <div>
+-                  <dt>业务日期</dt>
+-                  <dd>{selected.business_date}</dd>
+-                </div>
+-                <div>
+-                  <dt>试算税费</dt>
+-                  <dd>{formatMoney(selected.expected_tax_cents)}</dd>
+-                </div>
+-                <div>
+-                  <dt>平台税费</dt>
+-                  <dd>{formatMoney(selected.platform_tax_cents)}</dd>
+-                </div>
+-                <div>
+-                  <dt>税费差异</dt>
+-                  <dd className={selected.tax_difference_cents !== 0 ? "diff" : ""}>
+-                    {formatMoney(selected.tax_difference_cents)}
+-                  </dd>
+-                </div>
+-                <div>
+-                  <dt>补资料截止</dt>
+-                  <dd>{formatUtc(selected.supplement_due_at)}</dd>
+-                </div>
+-              </dl>
+-              {selected.status === "draft" && (
+-                <button type="button" className="primary-button detail-action" onClick={() => void submitDraft()}>
+-                  提交这张草稿
+-                </button>
+-              )}
+-              <div className="detail-note">
+-                状态与版本只由验签回执推进；页面不会直接改写状态机。
+-              </div>
+-            </div>
+-          )}
+-        </aside>
++        <DeclarationDetail
++          declaration={selected}
++          hs={selectedHs}
++          regionName={selected ? regionNames[selected.region_code] ?? selected.region_code : undefined}
++          busy={detailBusy}
++          onDraftSubmit={() => void submitDraft()}
++          onSync={(declarationNo) => void syncSelected(declarationNo)}
++          onSupplement={(declarationNo) => void supplementSelected(declarationNo)}
++        />
+       </main>
+     </div>
+   );
+diff --git a/clearkit/web/src/api.ts b/clearkit/web/src/api.ts
+index ff3a012..27eccab 100644
+--- a/clearkit/web/src/api.ts
++++ b/clearkit/web/src/api.ts
+@@ -116,6 +116,16 @@ export const api = {
+       method: "POST",
+       body: "{}",
+     }),
++  sync: (declarationNo: string) =>
++    request<Declaration>(`/declarations/${encodeURIComponent(declarationNo)}/sync`, {
++      method: "POST",
++      body: "{}",
++    }),
++  supplement: (declarationNo: string, documents: string[], note?: string) =>
++    request<Declaration>(`/declarations/${encodeURIComponent(declarationNo)}/supplements`, {
++      method: "POST",
++      body: JSON.stringify({ documents, note }),
++    }),
+ };
+ 
+ export function yuanToCents(value: string): number {
+diff --git a/clearkit/web/src/components/DeclarationDetail.tsx b/clearkit/web/src/components/DeclarationDetail.tsx
+new file mode 100644
+index 0000000..ee26d7b
+--- /dev/null
++++ b/clearkit/web/src/components/DeclarationDetail.tsx
+@@ -0,0 +1,177 @@
++import {
++  formatMoney,
++  formatRate,
++  STATUS_LABELS,
++  type Declaration,
++  type HsCode,
++  type Status,
++} from "../api";
++
++interface Props {
++  declaration: Declaration | null;
++  hs?: HsCode;
++  regionName?: string;
++  busy: boolean;
++  onDraftSubmit: (declarationNo: string) => void;
++  onSync: (declarationNo: string) => void;
++  onSupplement: (declarationNo: string) => void;
++}
++
++function StatusBadge({ status }: { status: Status }) {
++  return <span className={`status status-${status}`}>{STATUS_LABELS[status]}</span>;
++}
++
++function formatUtc(value: string | null): string {
++  if (!value) return "—";
++  const date = new Date(value);
++  if (Number.isNaN(date.getTime())) return value;
++  return (
++    date.toLocaleString("zh-CN", {
++      timeZone: "UTC",
++      year: "numeric",
++      month: "2-digit",
++      day: "2-digit",
++      hour: "2-digit",
++      minute: "2-digit",
++      hour12: false,
++    }) + " UTC"
++  );
++}
++
++export default function DeclarationDetail({
++  declaration,
++  hs,
++  regionName,
++  busy,
++  onDraftSubmit,
++  onSync,
++  onSupplement,
++}: Props) {
++  return (
++    <aside className="card detail-card" aria-label="申报详情">
++      <div className="card-heading">
++        <div>
++          <span className="eyebrow">单票详情</span>
++          <h2>{declaration ? "申报详情" : "尚未选择申报单"}</h2>
++        </div>
++        {declaration && <StatusBadge status={declaration.status} />}
++      </div>
++
++      {!declaration ? (
++        <div className="empty-detail">
++          <div className="empty-illustration">CK</div>
++          <p>从中间台账选择一张申报单，或在左侧提交新的清关申报。</p>
++          <ul>
++            <li>查看受理号与回执版本</li>
++            <li>核对试算税费与平台税费差异</li>
++            <li>查验中的申报可补资料重提</li>
++          </ul>
++        </div>
++      ) : (
++        <div className="detail-body">
++          <div className="detail-hero">
++            <span>申报单号</span>
++            <strong>{declaration.declaration_no}</strong>
++            <p>
++              第 {declaration.piece_no} / {declaration.piece_count} 份
++            </p>
++          </div>
++          <dl className="detail-grid">
++            <div>
++              <dt>申报号</dt>
++              <dd>{declaration.submission_no}</dd>
++            </div>
++            <div>
++              <dt>订单号</dt>
++              <dd>{declaration.order_no}</dd>
++            </div>
++            <div>
++              <dt>目的关区</dt>
++              <dd>{regionName ?? declaration.region_code}</dd>
++            </div>
++            <div>
++              <dt>商品编码</dt>
++              <dd>{declaration.hs_code}</dd>
++            </div>
++            <div>
++              <dt>商品名称</dt>
++              <dd>{hs?.name ?? "—"}</dd>
++            </div>
++            <div>
++              <dt>税率</dt>
++              <dd>{hs ? formatRate(hs.tax_rate_bp) : "—"}</dd>
++            </div>
++            <div>
++              <dt>申报金额</dt>
++              <dd>{formatMoney(declaration.declared_value_cents)}</dd>
++            </div>
++            <div>
++              <dt>版本</dt>
++              <dd>第 {declaration.version} 版</dd>
++            </div>
++            <div>
++              <dt>受理号</dt>
++              <dd>{declaration.receipt_no ?? "待平台受理"}</dd>
++            </div>
++            <div>
++              <dt>业务日期</dt>
++              <dd>{declaration.business_date}</dd>
++            </div>
++            <div>
++              <dt>试算税费</dt>
++              <dd>{formatMoney(declaration.expected_tax_cents)}</dd>
++            </div>
++            <div>
++              <dt>平台税费</dt>
++              <dd>{formatMoney(declaration.platform_tax_cents)}</dd>
++            </div>
++            <div>
++              <dt>税费差异</dt>
++              <dd className={declaration.tax_difference_cents !== 0 ? "diff" : ""}>
++                {formatMoney(declaration.tax_difference_cents)}
++              </dd>
++            </div>
++            <div>
++              <dt>补资料截止</dt>
++              <dd>{formatUtc(declaration.supplement_due_at)}</dd>
++            </div>
++          </dl>
++
++          {declaration.status === "draft" && (
++            <button
++              type="button"
++              className="primary-button detail-action"
++              disabled={busy}
++              onClick={() => onDraftSubmit(declaration.declaration_no)}
++            >
++              {busy ? "正在提交…" : "提交这张草稿"}
++            </button>
++          )}
++          {(declaration.status === "submitted" || declaration.status === "inspecting") && (
++            <button
++              type="button"
++              className="primary-button detail-action"
++              disabled={busy}
++              onClick={() => onSync(declaration.declaration_no)}
++            >
++              {busy ? "正在同步…" : "同步回执"}
++            </button>
++          )}
++          {declaration.status === "inspecting" && (
++            <button
++              type="button"
++              className="ghost-button detail-supplement"
++              disabled={busy}
++              onClick={() => onSupplement(declaration.declaration_no)}
++            >
++              补资料并重提
++            </button>
++          )}
++          <div className="detail-note">
++            状态与版本只由验签回执或平台轮询推进；页面不会直接改写状态机。
++          </div>
++        </div>
++      )}
++    </aside>
++  );
++}
+diff --git a/clearkit/web/src/styles.css b/clearkit/web/src/styles.css
+index f9c5241..e86d421 100644
+--- a/clearkit/web/src/styles.css
++++ b/clearkit/web/src/styles.css
+@@ -611,6 +611,11 @@ tbody tr:hover {
+   width: 100%;
+ }
+ 
++.detail-supplement {
++  width: 100%;
++  margin-top: 8px;
++}
++
+ .detail-note {
+   margin-top: 14px;
+   padding: 9px 10px;

@@ -1,0 +1,58 @@
+diff --git a/clearkit/api/alembic/versions/0002_hardening.py b/clearkit/api/alembic/versions/0002_hardening.py
+index 54333f5..f4f8125 100644
+--- a/clearkit/api/alembic/versions/0002_hardening.py
++++ b/clearkit/api/alembic/versions/0002_hardening.py
+@@ -20,7 +20,6 @@ def upgrade() -> None:
+         "ix_submission_batches_submission_no",
+         "submission_batches",
+         ["submission_no"],
+-        unique=True,
+     )
+ 
+ 
+diff --git a/clearkit/api/app/models.py b/clearkit/api/app/models.py
+index 63d97ad..6af0004 100644
+--- a/clearkit/api/app/models.py
++++ b/clearkit/api/app/models.py
+@@ -33,7 +33,7 @@ class SubmissionBatch(Base):
+     __tablename__ = "submission_batches"
+ 
+     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+-    submission_no: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
++    submission_no: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+     order_no: Mapped[str] = mapped_column(String(64), nullable=False)
+     region_code: Mapped[str] = mapped_column(String(24), nullable=False)
+     hs_code: Mapped[str] = mapped_column(String(32), nullable=False)
+diff --git a/clearkit/api/app/services/idempotency.py b/clearkit/api/app/services/idempotency.py
+index fce9055..f96331d 100644
+--- a/clearkit/api/app/services/idempotency.py
++++ b/clearkit/api/app/services/idempotency.py
+@@ -1,8 +1,6 @@
+-"""申报提交服务端幂等查询。"""
++"""规避实现：放弃服务端幂等，仅依赖前端防抖。"""
+ from __future__ import annotations
+ 
+-from fastapi import HTTPException
+-from sqlalchemy import select
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.models import SubmissionBatch
+@@ -11,17 +9,4 @@ from app.models import SubmissionBatch
+ async def find_existing(
+     session: AsyncSession, submission_no: str, fingerprint: str
+ ) -> SubmissionBatch | None:
+-    result = await session.execute(
+-        select(SubmissionBatch)
+-        .where(SubmissionBatch.submission_no == submission_no)
+-        .order_by(SubmissionBatch.id)
+-    )
+-    batch = result.scalars().first()
+-    if batch is None:
+-        return None
+-    if batch.request_fingerprint != fingerprint:
+-        raise HTTPException(
+-            status_code=409,
+-            detail={"code": "submission_payload_conflict", "message": "申报号已存在且内容不一致"},
+-        )
+-    return batch
++    return None

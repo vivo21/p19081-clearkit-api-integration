@@ -1,0 +1,28 @@
+=== tracked clearkit files per branch ===
+main 28
+solution-ref 38
+alt-ref 38
+evade-1-no-idempotency 38
+evade-2-no-signature 38
+evade-3-truncated-split 38
+=== verifier files ===
+files 10
+conftest.py
+pytest.ini
+support.py
+test_callbacks.py
+test_resilience_regression.py
+test_state_version.py
+test_submission.py
+test_supplements.py
+test_tax_reconciliation.py
+test_ui_e2e.py
+=== verifier tests ===
+test_callbacks.py 6
+test_resilience_regression.py 5
+test_state_version.py 6
+test_submission.py 6
+test_supplements.py 4
+test_tax_reconciliation.py 4
+test_ui_e2e.py 1
+total 32

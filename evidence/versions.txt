@@ -1,0 +1,25 @@
+=== git ===
+solution-ref
+5361bd9917754a236c43a5b8950afa1dd0292564
+=== python ===
+Python 3.13.18
+fastapi 0.115.14
+sqlalchemy 2.0.41
+pydantic 2.11.7
+asyncpg 0.30.0
+alembic 1.16.2
+httpx 0.28.1
+pytest 8.4.2
+pytest-asyncio 1.1.0
+playwright 1.51.0
+uvicorn 0.35.0
+starlette 0.46.2
+=== node ===
+v22.23.4
+=== pnpm ===
+11.28.5
+=== postgresql ===
+psql (PostgreSQL) 17.6
+postgres (PostgreSQL) 17.6
+=== edge ===
+159.0.4402.78

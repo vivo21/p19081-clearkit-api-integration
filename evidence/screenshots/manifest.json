@@ -1,0 +1,223 @@
+{
+  "captured_at": "2026-12-29T19:07:43.546Z",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "browser": "Microsoft Edge headless (playwright-core 1.51.1)",
+  "web_url": "http://127.0.0.1:5180",
+  "api_url": "http://127.0.0.1:8227",
+  "seed": 20261227,
+  "reference_implementation": "solution-ref",
+  "screenshots": [
+    {
+      "file": "evidence/screenshots/01-main-list.png",
+      "caption": "主视图：ClearKit 清关申报联调台首屏，三栏为新建申报、种子台账与单票详情；初始数据为 6 关区、200 编码、1500 条合成申报，角色为清关运营坐席。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 303274,
+      "sha256": "4ff873e54d271463197c35935b023dfe3a1c5493c4c5351ab0c53af2a637d15c",
+      "assertions": [
+        {
+          "assertion": "主视图显示页面标题",
+          "ok": true
+        },
+        {
+          "assertion": "页面标明固定种子与本地沙箱",
+          "ok": true
+        },
+        {
+          "assertion": "页脚显示种子台账总数 1500",
+          "ok": true
+        },
+        {
+          "assertion": "首屏同时出现已放行与查验中两类中文状态",
+          "ok": true
+        },
+        {
+          "assertion": "主视图包含刷新列表入口",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/02-filter-released.png",
+      "caption": "筛选展开态：状态选择「已放行」、关区选择「南屿关区」，列表仅显示匹配的 192 条；数据档位为种子历史回执，角色为清关运营坐席。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 303022,
+      "sha256": "eb13abeb527e52e1b924a9b6ddc0b1b3feb8f0e04fb3a97e4e40f3557ad89d25",
+      "assertions": [
+        {
+          "assertion": "状态筛选为已放行，关区筛选为南屿关区",
+          "ok": true
+        },
+        {
+          "assertion": "筛选后的总数与服务端一致：192",
+          "ok": true
+        },
+        {
+          "assertion": "筛选结果首行仍是种子申报单",
+          "ok": true
+        },
+        {
+          "assertion": "筛选结果中的状态标签为已放行",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/03-create-form.png",
+      "caption": "新建申报填写态：申报号 SHOT-SPLIT-01、订单号 SHOT-ORD-01、中州关区、HS-0002、金额 90000.00 元、业务日期 2026-12-27；该金额超过中州关区单票限额，用于触发自动拆单。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 302198,
+      "sha256": "e5348220c4c59aa2571b077a1e5e8cd8eb4bf749559572e207024fd09b5d8c25",
+      "assertions": [
+        {
+          "assertion": "申报号已填写",
+          "ok": true
+        },
+        {
+          "assertion": "订单号已填写",
+          "ok": true
+        },
+        {
+          "assertion": "选择中州关区（单票限额 4 万元）",
+          "ok": true
+        },
+        {
+          "assertion": "选择税率 3% 的合成商品编码",
+          "ok": true
+        },
+        {
+          "assertion": "申报金额填写 90000.00 元",
+          "ok": true
+        },
+        {
+          "assertion": "业务日期固定为 2026-12-27",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/04-split-success.png",
+      "caption": "保存成功反馈：参考解将 90000.00 元申报自动拆为 3 份，页面显示「已自动拆为 3 份」、批次受理号和三份金额；每份不超过 40000.00 元且合计 90000.00 元。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 319498,
+      "sha256": "b767f9997c6aafbd95c9ddacc66a84dfe3b21c3bb7faaf5f50fa3ce2de17b874",
+      "assertions": [
+        {
+          "assertion": "服务端把 90000.00 元申报拆成 3 份",
+          "ok": true
+        },
+        {
+          "assertion": "拆单后每份金额不超过中州关区 40000.00 元限额",
+          "ok": true
+        },
+        {
+          "assertion": "拆单金额合计等于原申报 90000.00 元",
+          "ok": true
+        },
+        {
+          "assertion": "页面成功提示说明已自动拆为 3 份",
+          "ok": true
+        },
+        {
+          "assertion": "结果区列出 3 份明细",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/05-detail-inspecting.png",
+      "caption": "AC 状态细节：第一份申报收到已验证的 v2 回执后进入查验中，第 2 版、补资料截止 2026/12/31 与税费差异 12.34 元均可见，详情提供补资料重提入口。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 350218,
+      "sha256": "f506e6efcc85955b161d43ec9f5ac8111da160213e59aaaeb234f9f690e95289",
+      "assertions": [
+        {
+          "assertion": "详情显示回执推进到第 2 版",
+          "ok": true
+        },
+        {
+          "assertion": "详情状态为查验中",
+          "ok": true
+        },
+        {
+          "assertion": "详情显示平台税费与试算税费差异 12.34 元",
+          "ok": true
+        },
+        {
+          "assertion": "详情显示补资料截止日期",
+          "ok": true
+        },
+        {
+          "assertion": "查验中提供补资料重提入口",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/06-restricted-error.png",
+      "caption": "失败反馈：HS-0001 在北岭关区受限，提交返回 422 并在表单下方显示中文错误「该商品编码在目的关区受限」；已填字段保留供修改。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 330822,
+      "sha256": "39e959d2ab62f4535ace6014bc7f0ff9eda4bd5a598ab07de67d9181f2f8c772",
+      "assertions": [
+        {
+          "assertion": "页面显示目的关区受限的中文错误",
+          "ok": true
+        },
+        {
+          "assertion": "错误后保留用户填写的申报号",
+          "ok": true
+        },
+        {
+          "assertion": "错误后保留北岭关区选择",
+          "ok": true
+        },
+        {
+          "assertion": "错误后保留受限商品编码",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    },
+    {
+      "file": "evidence/screenshots/07-released-status.png",
+      "caption": "状态流转终态：第一份申报收到已验证的 v3 放行回执后，页面刷新显示「已放行」、第 3 版与原受理号；签名、版本单调与页面刷新全链路可见。",
+      "width": 1440,
+      "height": 900,
+      "bytes": 317326,
+      "sha256": "37238e36a93972a7c8c2b911e138e1d3a359e9e66e8db1cf4baf93748f471b5c",
+      "assertions": [
+        {
+          "assertion": "详情状态变为已放行",
+          "ok": true
+        },
+        {
+          "assertion": "详情显示放行回执的第 3 版",
+          "ok": true
+        },
+        {
+          "assertion": "详情保留批次受理号",
+          "ok": true
+        },
+        {
+          "assertion": "台账和详情展示已放行中文标签",
+          "ok": true
+        }
+      ],
+      "assertion_ok": true
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+.F..............................                                         [100%]
+================================== FAILURES ===================================
+___________________ test_tampered_callback_is_rejected_401 ____________________
+test_callbacks.py:46: in test_tampered_callback_is_rejected_401
+    assert response.status_code == 401, response.text
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-912da7bd","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   assert 200 == 401
+E    +  where 200 = <Response [200 OK]>.status_code
+=========================== short test summary info ===========================
+FAILED test_callbacks.py::test_tampered_callback_is_rejected_401 - AssertionE...
+1 failed, 31 passed in 11.13s

@@ -1,0 +1,11 @@
+..................F.............                                         [100%]
+================================== FAILURES ===================================
+____________________ test_same_submission_no_is_idempotent ____________________
+test_submission.py:27: in test_same_submission_no_is_idempotent
+    assert second.status_code == 200, second.text
+E   AssertionError: {"submission_no":"SUB-IDEM-001","receipt_no":"CLR-REC-8B2D548476C5","piece_count":1,"status":"submitted","idempotent_replay":false,"declarations":[{"declaration_no":"CLR-SUB-IDEM-001-0002-01","submission_no":"SUB-IDEM-001","order_no":"ORD-SUB-IDEM-001","batch_id":2,"region_code":"EAST","hs_code":"HS-0001","business_date":"2026-12-27","piece_no":1,"piece_count":1,"declared_value_cents":300000,"status":"submitted","version":1,"receipt_no":"CLR-REC-8B2D548476C5-01","expected_tax_cents":0,"platform_tax_cents":null,"tax_difference_cents":0,"supplement_due_at":null,"created_at":"2026-12-27T10:00:00Z","updated_at":"2026-12-27T10:00:00Z"}]}
+E   assert 201 == 200
+E    +  where 201 = <Response [201 Created]>.status_code
+=========================== short test summary info ===========================
+FAILED test_submission.py::test_same_submission_no_is_idempotent - AssertionE...
+1 failed, 31 passed in 11.39s
