@@ -9,6 +9,7 @@ const ROOT = path.resolve(HERE, "..");
 const OUT = path.join(ROOT, "evidence", "screenshots");
 const WEB = process.env.CLEARKIT_WEB_URL ?? "http://127.0.0.1:5180";
 const API = process.env.CLEARKIT_API_URL ?? "http://127.0.0.1:8227";
+const SIM = process.env.CLEARKIT_SIM_URL ?? "http://127.0.0.1:8228";
 const EDGE =
   process.env.EDGE_PATH ??
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
@@ -35,6 +36,43 @@ async function apiGet(query) {
   const response = await fetch(`${API}/api/v1${query}`);
   if (!response.ok) throw new Error(`GET ${query} failed: ${response.status} ${await response.text()}`);
   return response.json();
+}
+
+async function apiPost(query, body) {
+  const response = await fetch(`${API}/api/v1${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(`POST ${query} failed: ${response.status} ${JSON.stringify(data)}`);
+  }
+  return data;
+}
+
+async function setPlatformReceipt(declarationNo, updates) {
+  const response = await fetch(`${SIM}/__admin/receipts/${encodeURIComponent(declarationNo)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(`platform receipt update failed: ${response.status} ${JSON.stringify(data)}`);
+  }
+  return data;
+}
+
+async function waitDeclaration(declarationNo, predicate, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    last = await apiGet(`/declarations/${encodeURIComponent(declarationNo)}`);
+    if (predicate(last)) return last;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`declaration did not reach expected state: ${JSON.stringify(last)}`);
 }
 
 async function sendCallback(declarationNo, version, status, amount, tax, extra = {}) {
@@ -308,11 +346,155 @@ async function main() {
       releasedAssertions,
     );
 
+    const draftBatch = await apiPost("/declarations", {
+      submission_no: "SHOT-DRAFT-01",
+      order_no: "SHOT-ORD-DRAFT",
+      destination_region_code: "EAST",
+      hs_code: "HS-0001",
+      declared_value_cents: 123_456,
+      business_date: "2026-12-27",
+      submit: false,
+    });
+    const draft = draftBatch.declarations[0];
+    await page.getByRole("button", { name: "刷新列表" }).click();
+    await page.getByRole("button", { name: `查看 ${draft.declaration_no}` }).click();
+    await page.getByRole("button", { name: "提交这张草稿" }).waitFor();
+    await page.getByRole("button", { name: "提交这张草稿" }).click();
+    const submittedDraft = await waitDeclaration(
+      draft.declaration_no,
+      (item) => item.status === "submitted" && Boolean(item.receipt_no),
+    );
+    await page
+      .getByText(submittedDraft.receipt_no, { exact: true })
+      .first()
+      .waitFor({ timeout: 15000 });
+    const draftAssertions = [
+      check(
+        submittedDraft.status === "submitted" && Boolean(submittedDraft.receipt_no),
+        "点击提交草稿后后端状态变为已申报并取得受理号",
+      ),
+      check(
+        (await page.getByRole("button", { name: "提交这张草稿" }).count()) === 0,
+        "提交草稿按钮在提交后消失",
+      ),
+      check(
+        (await page.getByText(submittedDraft.receipt_no, { exact: true }).count()) >= 1,
+        "页面显示草稿提交后的受理号",
+      ),
+    ];
+    await shot(
+      "08-draft-submitted.png",
+      "详情操作「提交这张草稿」结束态：草稿 SHOT-DRAFT-01 提交成功，受理号 SHOT-… 在详情可见，「提交这张草稿」按钮消失，状态变为已申报。",
+      draftAssertions,
+    );
+
+    const syncBatch = await apiPost("/declarations", {
+      submission_no: "SHOT-SYNC-01",
+      order_no: "SHOT-ORD-SYNC",
+      destination_region_code: "EAST",
+      hs_code: "HS-0001",
+      declared_value_cents: 234_567,
+      business_date: "2026-12-27",
+      submit: true,
+    });
+    const syncDeclaration = syncBatch.declarations[0];
+    await page.getByRole("button", { name: "刷新列表" }).click();
+    await page.getByRole("button", { name: `查看 ${syncDeclaration.declaration_no}` }).click();
+    await page.getByRole("button", { name: "同步回执" }).waitFor();
+    await setPlatformReceipt(syncDeclaration.declaration_no, {
+      status: "released",
+      version: 2,
+    });
+    await page.getByRole("button", { name: "同步回执" }).click();
+    const synced = await waitDeclaration(
+      syncDeclaration.declaration_no,
+      (item) => item.status === "released" && item.version === 2,
+    );
+    await page
+      .getByText("已放行", { exact: true })
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: 15000 });
+    await page
+      .getByText("第 2 版", { exact: true })
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: 15000 });
+    const syncAssertions = [
+      check(
+        synced.status === "released" && synced.version === 2,
+        "点击同步回执后后端状态变为已放行 v2",
+      ),
+      check(
+        (await page.getByText("已放行", { exact: true }).count()) >= 1,
+        "页面可见已放行中文状态",
+      ),
+      check(
+        (await page.getByText("第 2 版", { exact: true }).count()) >= 1,
+        "详情显示同步后的第 2 版",
+      ),
+    ];
+    await shot(
+      "09-sync-released.png",
+      "详情操作「同步回执」结束态：平台回执更新为 v2 已放行后点击同步，申报单由已申报变为已放行 v2，页面显示中文状态与版本；SHOT-SYNC-01。",
+      syncAssertions,
+    );
+
+    const supBatch = await apiPost("/declarations", {
+      submission_no: "SHOT-SUP-01",
+      order_no: "SHOT-ORD-SUP",
+      destination_region_code: "EAST",
+      hs_code: "HS-0001",
+      declared_value_cents: 345_678,
+      business_date: "2026-12-27",
+      submit: true,
+    });
+    const supDeclaration = supBatch.declarations[0];
+    await sendCallback(
+      supDeclaration.declaration_no,
+      2,
+      "inspecting",
+      supDeclaration.declared_value_cents,
+      supDeclaration.expected_tax_cents,
+    );
+    await page.getByRole("button", { name: "刷新列表" }).click();
+    await page.getByRole("button", { name: `查看 ${supDeclaration.declaration_no}` }).click();
+    await page.getByRole("button", { name: "补资料并重提" }).waitFor();
+    await page.getByRole("button", { name: "补资料并重提" }).click();
+    const supplemented = await waitDeclaration(
+      supDeclaration.declaration_no,
+      (item) => item.status === "submitted" && item.version === 3,
+    );
+    await page
+      .getByText("第 3 版", { exact: true })
+      .filter({ visible: true })
+      .first()
+      .waitFor({ timeout: 15000 });
+    const supplementAssertions = [
+      check(
+        supplemented.status === "submitted" && supplemented.version === 3,
+        "点击补资料并重提后状态回到已申报且版本由 v2 递增到 v3",
+      ),
+      check(
+        (await page.getByRole("button", { name: "补资料并重提" }).count()) === 0,
+        "补资料并重提按钮在重提后消失",
+      ),
+      check(
+        (await page.getByText("第 3 版", { exact: true }).count()) >= 1,
+        "页面显示补资料重提后的第 3 版",
+      ),
+    ];
+    await shot(
+      "10-supplement-resent.png",
+      "详情操作「补资料并重提」结束态：查验中的 SHOT-SUP-01 点击补资料并重提，状态回到已申报、版本递增为 v3，页面显示第 3 版且补资料按钮消失。",
+      supplementAssertions,
+    );
+
     const hashes = entries.map((entry) => entry.sha256);
     if (new Set(hashes).size !== hashes.length) {
       throw new Error("screenshot sha256 values are not unique");
     }
-    if (entries.length !== 7) throw new Error(`expected 7 screenshots, got ${entries.length}`);
+    if (entries.length !== 10) throw new Error(`expected 10 screenshots, got ${entries.length}`);
     await writeFile(
       path.join(OUT, "manifest.json"),
       JSON.stringify(

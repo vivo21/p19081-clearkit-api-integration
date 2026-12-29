@@ -267,8 +267,12 @@ async def test_page_declaration_and_status_flow(client):
                     await page.get_by_role("button", name="同步回执").click(timeout=5000)
                     synced = await _wait_declaration(api, declaration_no, "released", 2)
                     assert synced["receipt_no"] == receipt_no
-                    await page.get_by_text("已放行", exact=True).first.wait_for(timeout=15000)
-                    await page.get_by_text("第 2 版", exact=True).first.wait_for(timeout=15000)
+                    await page.get_by_text("已放行", exact=True).filter(visible=True).first.wait_for(
+                        timeout=15000
+                    )
+                    await page.get_by_text("第 2 版", exact=True).filter(visible=True).first.wait_for(
+                        timeout=15000
+                    )
                     assert await page.get_by_text(declaration_no, exact=True).count() >= 1
                     assert receipt_no and await page.get_by_text(receipt_no, exact=True).count() >= 1
 
@@ -291,7 +295,9 @@ async def test_page_declaration_and_status_flow(client):
                         api, sup["declaration_no"], "submitted", 3
                     )
                     assert supplemented["version"] == 3
-                    await page.get_by_text("第 3 版", exact=True).first.wait_for(timeout=15000)
+                    await page.get_by_text("第 3 版", exact=True).filter(visible=True).first.wait_for(
+                        timeout=15000
+                    )
                     assert (
                         await page.get_by_role("button", name="补资料并重提").count() == 0
                     )

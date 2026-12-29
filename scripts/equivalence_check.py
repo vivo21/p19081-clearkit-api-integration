@@ -45,32 +45,74 @@ async def main():
         await session.commit()
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        async def send_and_record(
+            declaration_no: str,
+            value_cents: int,
+            version: int,
+            status: str,
+            event_id: str,
+            nonce: str,
+            tax_cents: int = 0,
+        ) -> dict:
+            response = await send_callback(
+                client,
+                declaration_no,
+                version=version,
+                status=status,
+                declared_value_cents=value_cents,
+                tax_cents=tax_cents,
+                event_id=event_id,
+                nonce=nonce,
+            )
+            assert response.status_code == 200, response.text
+            body = response.json()
+            return {
+                "version": body["version"],
+                "status": body["status"],
+                "reason": body["reason"],
+                "applied": body["applied"],
+            }
+
         q = await client.post(
             "/api/v1/tax/quote",
             json={"hs_code": HS_RATE_3, "declared_value_cents": 123_456},
         )
         d1 = await must_create(client, "EQ-001", value_cents=123_456, region="NORTH", hs_code=HS_RATE_3)
         a1 = d1["declarations"][0]
-        r = await send_callback(client, a1["declaration_no"], version=2, status="inspecting", declared_value_cents=123_456, tax_cents=9_999, event_id="EQ-EVT-1", nonce="EQ-NONCE-1")
-        assert r.status_code == 200, r.text
-        r = await send_callback(client, a1["declaration_no"], version=3, status="released", declared_value_cents=123_456, tax_cents=3_704, event_id="EQ-EVT-2", nonce="EQ-NONCE-2")
-        assert r.status_code == 200, r.text
+        await send_and_record(a1["declaration_no"], 123_456, 2, "inspecting", "EQ-EVT-1", "EQ-NONCE-1", 9_999)
+        await send_and_record(a1["declaration_no"], 123_456, 3, "released", "EQ-EVT-2", "EQ-NONCE-2", 3_704)
+        released_terminal = [
+            await send_and_record(a1["declaration_no"], 123_456, 1, "inspecting", "EQ-REL-LOW", "EQ-REL-NONCE-LOW"),
+            await send_and_record(a1["declaration_no"], 123_456, 3, "released", "EQ-REL-SAME", "EQ-REL-NONCE-SAME"),
+            await send_and_record(a1["declaration_no"], 123_456, 4, "inspecting", "EQ-REL-HIGH", "EQ-REL-NONCE-HIGH"),
+        ]
 
         d2 = await must_create(client, "EQ-002", value_cents=500_000, region="EAST", hs_code=HS_ZERO)
         a2 = d2["declarations"][0]
-        r = await send_callback(client, a2["declaration_no"], version=2, status="rejected", declared_value_cents=500_000, tax_cents=0, event_id="EQ-EVT-3", nonce="EQ-NONCE-3")
-        assert r.status_code == 200, r.text
-        r = await send_callback(client, a2["declaration_no"], version=4, status="released", declared_value_cents=500_000, tax_cents=0, event_id="EQ-EVT-4", nonce="EQ-NONCE-4")
-        assert r.status_code == 200 and r.json()["applied"] is False, r.text
+        await send_and_record(a2["declaration_no"], 500_000, 2, "rejected", "EQ-EVT-3", "EQ-NONCE-3")
+        rejected_terminal = [
+            await send_and_record(a2["declaration_no"], 500_000, 1, "inspecting", "EQ-REJ-LOW", "EQ-REJ-NONCE-LOW"),
+            await send_and_record(a2["declaration_no"], 500_000, 2, "released", "EQ-REJ-SAME", "EQ-REJ-NONCE-SAME"),
+            await send_and_record(a2["declaration_no"], 500_000, 4, "released", "EQ-REJ-HIGH", "EQ-REJ-NONCE-HIGH"),
+        ]
 
         d3 = await must_create(client, "EQ-003", value_cents=500_000, region="EAST", hs_code=HS_ZERO)
         a3 = d3["declarations"][0]
-        for version, status, event, nonce in [(2, "inspecting", "EQ-EVT-5", "EQ-NONCE-5"), (3, "released", "EQ-EVT-6", "EQ-NONCE-6"), (2, "inspecting", "EQ-EVT-7", "EQ-NONCE-7")]:
-            r = await send_callback(client, a3["declaration_no"], version=version, status=status, declared_value_cents=500_000, tax_cents=0, event_id=event, nonce=nonce)
-            assert r.status_code == 200, r.text
+        await send_and_record(a3["declaration_no"], 500_000, 2, "inspecting", "EQ-EVT-5", "EQ-NONCE-5")
+        await send_and_record(a3["declaration_no"], 500_000, 3, "released", "EQ-EVT-6", "EQ-NONCE-6")
+        await send_and_record(a3["declaration_no"], 500_000, 2, "inspecting", "EQ-EVT-7", "EQ-NONCE-7")
+
+        d4 = await must_create(client, "EQ-004", value_cents=500_000, region="EAST", hs_code=HS_ZERO)
+        a4 = d4["declarations"][0]
+        await send_and_record(a4["declaration_no"], 500_000, 2, "returned", "EQ-EVT-8", "EQ-NONCE-8")
+        returned_terminal = [
+            await send_and_record(a4["declaration_no"], 500_000, 1, "inspecting", "EQ-RET-LOW", "EQ-RET-NONCE-LOW"),
+            await send_and_record(a4["declaration_no"], 500_000, 2, "released", "EQ-RET-SAME", "EQ-RET-NONCE-SAME"),
+            await send_and_record(a4["declaration_no"], 500_000, 3, "released", "EQ-RET-HIGH", "EQ-RET-NONCE-HIGH"),
+        ]
 
         declarations = []
-        for submission_no in ("EQ-001", "EQ-002", "EQ-003"):
+        for submission_no in ("EQ-001", "EQ-002", "EQ-003", "EQ-004"):
             listed = await client.get("/api/v1/declarations", params={"limit": 200})
             item = next(x for x in listed.json()["items"] if x["submission_no"] == submission_no)
             detail = await client.get(f"/api/v1/declarations/{item['declaration_no']}")
@@ -88,6 +130,11 @@ async def main():
             "tax_quote": {k: q.json()[k] for k in ("tax_rate_bp", "tax_cents")},
             "declarations": declarations,
             "tax_differences": rows,
+            "terminal_acks": {
+                "released": released_terminal,
+                "rejected": rejected_terminal,
+                "returned": returned_terminal,
+            },
         }
         serialized = json.dumps(out, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
         if len(sys.argv) > 1:

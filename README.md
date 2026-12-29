@@ -14,7 +14,7 @@
 |---|---|---|
 | 1 | TASK.md | `TASK.md` |
 | 2 | trajectory.md（3 轮） | `trajectory.md` |
-| 3 | clearkit 初始 28 源文件 | `clearkit/`（`main` / `review-p19081` 树，28 个工程文件） |
+| 3 | clearkit 初始 28 源文件 | `clearkit/`（`review-p19081` 树，28 个工程文件） |
 | 4 | 参考解 38 源文件 | `solution-ref` 分支，或对初始树应用 `solution/fix.patch` |
 | 5 | 迁移与 seed 脚本 | `clearkit/api/alembic/versions/0001_initial.py`、`0002_hardening.py`、`clearkit/api/app/seed.py` |
 | 6 | 清关平台模拟器 | `simulator/app.py`（超时/429/5xx/拒收/乱序/重复注入；回环端口 8228） |
@@ -25,7 +25,7 @@
 | 11 | EVIDENCE.md | `EVIDENCE.md` |
 | 12 | MANIFEST.sha256 | `MANIFEST.sha256` |
 
-第二正确实现：`alt/fix.patch`（`alt-ref` 分支）。三类规避补丁与原始失败输出：`evidence/evasion/`。参考解 UI 截图与 DOM 断言：`evidence/screenshots/`（7 张，1440×900，sha256 互异）。
+第二正确实现：`alt/fix.patch`（`alt-ref` 分支）。三类规避补丁与原始失败输出：`evidence/evasion/`。参考解 UI 截图与 DOM 断言：`evidence/screenshots/`（10 张，1440×900，sha256 互异）。
 
 ## 技术栈与固定环境
 
@@ -69,7 +69,7 @@ pnpm preview --host 127.0.0.1 --port 5180
 - 状态机与版本 1/6 失败：退运不是终态。
 - 补资料 1/4 失败：版本没有递增。
 - 税费与对账 1/4 失败：回执税费差异没有落表。
-- 限流熔断与回归 1/6 失败：丢回执轮询缺失；429 退避、5 次熔断 60 秒、熔断期不打平台、409/422 与页面用例通过。
+- 限流熔断与回归 1/6 失败：页面详情按钮动作（基线缺少「同步回执」「补资料并重提」按钮）；429 退避、5 次熔断 60 秒、熔断期不打平台、丢回执轮询与 409/422 通过。
 - 合计 2+1+1+1+1+1 = 7 个失败，与竞标原文逐组基线一致。
 
 `solution-ref` 与 `alt-ref` 均为 **32 passed**。三类规避各自只落一个定向失败：`evade-1-no-idempotency` 1F/31P、`evade-2-no-signature` 1F/31P、`evade-3-truncated-split` 1F/31P。原始输出见 `evidence/`。
@@ -78,7 +78,6 @@ pnpm preview --host 127.0.0.1 --port 5180
 
 | 分支/仓库 | 用途 |
 |---|---|
-| `main`（本仓只读基线） | 初始 `clearkit` 28 文件 + 交付文档/证据/补丁/verifier |
 | `review-p19081`（公开受审） | 冻结期间推送到公开仓库的唯一受审发布分支；内容与最终基线交付一致 |
 | `solution-ref` | 参考解：幂等、拆单、验签、状态机、补资料版本、税费差异、轮询 |
 | `alt-ref` | 第二正确实现：表驱动状态机、版本条件 UPDATE、均分拆单 |
@@ -87,7 +86,7 @@ pnpm preview --host 127.0.0.1 --port 5180
 | `evade-3-truncated-split` | 规避三：拆单向下截断、不检查每份限额 |
 | `vivo21/p19081-clearkit-workspace` 的 `workspace` | 做题者可见的干净初始仓库：只有初始 clearkit 28 文件 + 初始说明，无答案/补丁/证据/凭据 |
 
-冻结期间不推 `main`、不调用平台提交接口。
+冻结期间不向远程交付仓库推送 `main`（远程无 `main`）、不调用平台提交接口。
 
 ## 数据与授权
 
