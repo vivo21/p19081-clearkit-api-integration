@@ -79,6 +79,15 @@ async def add_supplement(
     )
 
 
+@router.post("/declarations/{declaration_no}/sync", response_model=DeclarationOut)
+async def sync_declaration(
+    declaration_no: str,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+) -> DeclarationOut:
+    return await core.sync_declaration(session, declaration_no, logical_now(request))
+
+
 @router.get("/tax-differences", response_model=list[TaxDifferenceOut])
 async def tax_differences(
     declaration_no: str | None = None,

@@ -475,12 +475,12 @@ async def process_callback(
 
     # 初始实现：未校验 X-ClearKit-Signature。
     applied = False
-    if declaration.status in TERMINAL_BASELINE:
-        outcome = "terminal_state"
-    elif payload.version < declaration.version:
+    if payload.version < declaration.version:
         outcome = "stale_version"
     elif payload.version == declaration.version:
         outcome = "duplicate_version"
+    elif declaration.status in TERMINAL_BASELINE:
+        outcome = "terminal_state"
     elif not _transition_allowed(declaration.status, payload.status):
         outcome = "invalid_transition"
     else:
@@ -538,6 +538,72 @@ async def get_callback_event(session: AsyncSession, event_id: str) -> CallbackEv
     if event is None:
         raise HTTPException(status_code=404, detail={"code": "not_found", "message": "回执事件不存在"})
     return CallbackEventOut.model_validate(event)
+
+
+async def sync_declaration(
+    session: AsyncSession, declaration_no: str, now: dt.datetime
+) -> DeclarationOut:
+    now = as_utc(now)
+    declaration = (
+        await session.execute(
+            select(Declaration).where(Declaration.declaration_no == declaration_no)
+        )
+    ).scalar_one_or_none()
+    if declaration is None:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "申报单不存在"})
+    try:
+        async with httpx.AsyncClient(
+            base_url=settings.platform_url, timeout=settings.platform_timeout_seconds
+        ) as client:
+            response = await client.get(f"/v1/declarations/{declaration_no}")
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "platform_unavailable", "message": f"清关平台暂不可用：{exc}"},
+        ) from exc
+    if response.status_code == 404:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "平台没有该申报单"})
+    if response.status_code >= 400:
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
+        )
+    data = response.json()
+    version = int(data.get("version", 1))
+    target_status = str(data.get("status", "submitted"))
+    if target_status not in STATUS_VALUES:
+        raise HTTPException(
+            status_code=502,
+            detail={"code": "platform_bad_receipt", "message": "平台回执状态非法"},
+        )
+    applied = False
+    if version < declaration.version:
+        outcome = "stale_version"
+    elif version == declaration.version:
+        outcome = "duplicate_version"
+    elif declaration.status in TERMINAL_BASELINE:
+        outcome = "terminal_state"
+    elif not _transition_allowed(declaration.status, target_status):
+        outcome = "invalid_transition"
+    else:
+        applied = True
+        hs = await session.get(HsCode, declaration.hs_code)
+        if hs is None:
+            raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
+        declaration.status = target_status
+        declaration.version = version
+        declaration.updated_at = now
+        expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
+        declaration.expected_tax_cents = expected
+        declaration.platform_tax_cents = int(data.get("tax_cents", expected))
+        declaration.tax_difference_cents = declaration.platform_tax_cents - expected
+        if target_status == "inspecting" and data.get("supplement_due_at"):
+            declaration.supplement_due_at = as_utc(
+                dt.datetime.fromisoformat(data["supplement_due_at"])
+            )
+    await session.commit()
+    await session.refresh(declaration)
+    return DeclarationOut.model_validate(declaration)
 
 
 async def supplement_declaration(

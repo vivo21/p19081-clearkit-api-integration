@@ -4,6 +4,7 @@ from __future__ import annotations
 from support import (
     HS_ZERO,
     REGION_SOUTH,
+    assert_business_error,
     clock_headers,
     create_declaration,
     must_create,
@@ -86,6 +87,6 @@ async def test_restricted_destination_is_rejected(client):
         value_cents=100_000,
     )
     assert response.status_code == 422, response.text
-    assert response.json()["detail"]["code"] == "destination_restricted"
+    assert_business_error(response, 422)
     listed = await client.get("/api/v1/declarations", params={"limit": 200})
     assert listed.json()["total"] == 0

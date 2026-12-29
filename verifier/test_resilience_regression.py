@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 
 from support import (
+    assert_business_error,
     clock_headers,
     create_declaration,
     get_declaration,
@@ -98,5 +99,6 @@ async def test_error_codes_are_409_and_422(client):
     invalid = await create_declaration(
         client, "RES-ERR-002", value_cents=120_000, hs_code="HS-9999"
     )
-    assert invalid.status_code == 422, invalid.text
-    assert invalid.json()["detail"]["code"] == "unknown_hs_code"
+    assert_business_error(invalid, 422)
+    listed = await client.get("/api/v1/declarations", params={"limit": 200})
+    assert listed.json()["total"] == 1

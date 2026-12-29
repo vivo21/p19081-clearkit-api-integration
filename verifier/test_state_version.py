@@ -54,16 +54,42 @@ async def test_rejected_is_terminal(client):
         declared_value_cents=declaration["declared_value_cents"],
     )
     assert rejected.status_code == 200 and rejected.json()["applied"] is True
-    later = await send_callback(
+    higher = await send_callback(
         client,
         declaration["declaration_no"],
         version=3,
         status="released",
         declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-REJ-HIGH",
+        nonce="NONCE-REJ-HIGH",
     )
-    assert later.status_code == 200
-    assert later.json()["applied"] is False
-    assert later.json()["reason"] == "terminal_state"
+    assert higher.status_code == 200
+    assert higher.json()["applied"] is False
+    assert higher.json()["reason"] == "terminal_state"
+    stale = await send_callback(
+        client,
+        declaration["declaration_no"],
+        version=1,
+        status="inspecting",
+        declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-REJ-LOW",
+        nonce="NONCE-REJ-LOW",
+    )
+    assert stale.status_code == 200
+    assert stale.json()["applied"] is False
+    assert stale.json()["reason"] == "stale_version"
+    same = await send_callback(
+        client,
+        declaration["declaration_no"],
+        version=2,
+        status="released",
+        declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-REJ-SAME",
+        nonce="NONCE-REJ-SAME",
+    )
+    assert same.status_code == 200
+    assert same.json()["applied"] is False
+    assert same.json()["reason"] == "duplicate_version"
     current = await get_declaration(client, declaration["declaration_no"])
     assert current["status"] == "rejected"
     assert current["version"] == 2
@@ -80,16 +106,42 @@ async def test_returned_is_terminal(client):
         declared_value_cents=declaration["declared_value_cents"],
     )
     assert returned.status_code == 200 and returned.json()["applied"] is True
-    later = await send_callback(
+    higher = await send_callback(
         client,
         declaration["declaration_no"],
         version=3,
         status="released",
         declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-RET-HIGH",
+        nonce="NONCE-RET-HIGH",
     )
-    assert later.status_code == 200
-    assert later.json()["applied"] is False
-    assert later.json()["reason"] == "terminal_state"
+    assert higher.status_code == 200
+    assert higher.json()["applied"] is False
+    assert higher.json()["reason"] == "terminal_state"
+    stale = await send_callback(
+        client,
+        declaration["declaration_no"],
+        version=1,
+        status="inspecting",
+        declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-RET-LOW",
+        nonce="NONCE-RET-LOW",
+    )
+    assert stale.status_code == 200
+    assert stale.json()["applied"] is False
+    assert stale.json()["reason"] == "stale_version"
+    same = await send_callback(
+        client,
+        declaration["declaration_no"],
+        version=2,
+        status="released",
+        declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-RET-SAME",
+        nonce="NONCE-RET-SAME",
+    )
+    assert same.status_code == 200
+    assert same.json()["applied"] is False
+    assert same.json()["reason"] == "duplicate_version"
     current = await get_declaration(client, declaration["declaration_no"])
     assert current["status"] == "returned"
     assert current["version"] == 2
@@ -116,12 +168,39 @@ async def test_old_version_callback_does_not_rollback_state(client):
     stale = await send_callback(
         client,
         declaration["declaration_no"],
-        version=2,
+        version=1,
         status="inspecting",
         declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-REL-LOW",
+        nonce="NONCE-REL-LOW",
     )
     assert stale.status_code == 200
     assert stale.json()["applied"] is False
+    assert stale.json()["reason"] == "stale_version"
+    same = await send_callback(
+        client,
+        declaration["declaration_no"],
+        version=3,
+        status="released",
+        declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-REL-SAME",
+        nonce="NONCE-REL-SAME",
+    )
+    assert same.status_code == 200
+    assert same.json()["applied"] is False
+    assert same.json()["reason"] == "duplicate_version"
+    higher = await send_callback(
+        client,
+        declaration["declaration_no"],
+        version=4,
+        status="inspecting",
+        declared_value_cents=declaration["declared_value_cents"],
+        event_id="EVT-REL-HIGH",
+        nonce="NONCE-REL-HIGH",
+    )
+    assert higher.status_code == 200
+    assert higher.json()["applied"] is False
+    assert higher.json()["reason"] == "terminal_state"
     current = await get_declaration(client, declaration["declaration_no"])
     assert current["status"] == "released"
     assert current["version"] == 3

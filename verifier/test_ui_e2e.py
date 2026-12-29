@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import shutil
 import socket
@@ -17,10 +18,9 @@ from playwright.async_api import async_playwright
 from support import (
     BUSINESS_DATE,
     HS_ZERO,
-    NOW_TEXT,
-    callback_payload,
-    encode_payload,
-    sign_bytes,
+    create_declaration,
+    send_callback,
+    simulator_receipt,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -158,12 +158,25 @@ async def _servers():
         _terminate(backend)
 
 
+async def _wait_declaration(
+    api: httpx.AsyncClient, declaration_no: str, status: str, version: int, timeout: float = 15.0
+) -> dict:
+    deadline = time.time() + timeout
+    last: dict | None = None
+    while time.time() < deadline:
+        response = await api.get(f"/api/v1/declarations/{declaration_no}")
+        if response.status_code == 200:
+            last = response.json()
+            if last["status"] == status and last["version"] == version:
+                return last
+        await asyncio.sleep(0.2)
+    raise AssertionError(f"{declaration_no} did not reach {status} v{version}: {last}")
+
+
 async def test_page_declaration_and_status_flow(client):
     async with _servers() as (api_port, web_port):
         api_url = f"http://127.0.0.1:{api_port}"
         web_url = f"http://127.0.0.1:{web_port}"
-        declaration_no: str | None = None
-        receipt_no: str | None = None
         async with async_playwright() as pw:
             browser = await pw.chromium.launch(executable_path=_edge(), headless=True)
             try:
@@ -171,18 +184,47 @@ async def test_page_declaration_and_status_flow(client):
                     viewport={"width": 1440, "height": 900}, locale="zh-CN"
                 )
                 page = await context.new_page()
-                await page.goto(web_url, wait_until="domcontentloaded")
-                await page.get_by_role("heading", name="ClearKit 清关申报联调台").wait_for()
-                await page.get_by_label("申报号").fill("UI-E2E-001")
-                await page.get_by_label("订单号").fill("ORD-UI-E2E-001")
-                await page.get_by_label("目的关区").select_option(value="EAST")
-                await page.get_by_label("商品编码").select_option(value=HS_ZERO)
-                await page.get_by_label("申报金额（元）").fill("2345.67")
-                await page.get_by_label("业务日期").fill(BUSINESS_DATE)
-                await page.get_by_role("button", name="提交申报").click()
-                await page.locator(".result-title", has_text="申报已提交").wait_for(timeout=15000)
-
                 async with httpx.AsyncClient(base_url=api_url, timeout=10) as api:
+                    draft_response = await create_declaration(
+                        api,
+                        "UI-DRAFT-001",
+                        value_cents=120_000,
+                        submit=False,
+                        business_date=BUSINESS_DATE,
+                    )
+                    assert draft_response.status_code == 201, draft_response.text
+                    draft = draft_response.json()["declarations"][0]
+                    sup_response = await create_declaration(
+                        api,
+                        "UI-SUP-001",
+                        value_cents=130_000,
+                        business_date=BUSINESS_DATE,
+                    )
+                    assert sup_response.status_code == 201, sup_response.text
+                    sup = sup_response.json()["declarations"][0]
+                    inspecting = await send_callback(
+                        api,
+                        sup["declaration_no"],
+                        version=2,
+                        status="inspecting",
+                        declared_value_cents=sup["declared_value_cents"],
+                        event_id="UI-SUP-EVT-1",
+                        nonce="UI-SUP-NONCE-1",
+                    )
+                    assert inspecting.status_code == 200, inspecting.text
+                    assert inspecting.json()["applied"] is True
+
+                    await page.goto(web_url, wait_until="domcontentloaded")
+                    await page.get_by_role("heading", name="ClearKit 清关申报联调台").wait_for()
+                    await page.get_by_label("申报号").fill("UI-E2E-001")
+                    await page.get_by_label("订单号").fill("ORD-UI-E2E-001")
+                    await page.get_by_label("目的关区").select_option(value="EAST")
+                    await page.get_by_label("商品编码").select_option(value=HS_ZERO)
+                    await page.get_by_label("申报金额（元）").fill("2345.67")
+                    await page.get_by_label("业务日期").fill(BUSINESS_DATE)
+                    await page.get_by_role("button", name="提交申报").click()
+                    await page.get_by_text("申报已提交", exact=True).wait_for(timeout=15000)
+
                     listed = await api.get("/api/v1/declarations", params={"limit": 50})
                     assert listed.status_code == 200
                     found = next(
@@ -195,31 +237,63 @@ async def test_page_declaration_and_status_flow(client):
                     assert found["status"] == "submitted"
                     assert found["declared_value_cents"] == 234_567
 
-                    payload = callback_payload(
-                        declaration_no,
-                        version=2,
-                        status="released",
-                        declared_value_cents=found["declared_value_cents"],
-                        tax_cents=found["expected_tax_cents"],
-                    )
-                    raw = encode_payload(payload)
-                    callback = await api.post(
-                        "/api/v1/callbacks/customs",
-                        content=raw,
-                        headers={
-                            "Content-Type": "application/json",
-                            "X-ClearKit-Signature": sign_bytes(raw),
-                            "X-ClearKit-Now": NOW_TEXT,
-                        },
-                    )
-                    assert callback.status_code == 200, callback.text
-                    assert callback.json()["applied"] is True
+                    sync_pattern = "**/api/v1/declarations/*/sync"
 
-                await page.get_by_role("button", name="刷新列表").click()
-                detail = page.locator('aside[aria-label="申报详情"]')
-                await detail.locator(".status-released").wait_for(timeout=15000)
-                assert await detail.get_by_text("已放行", exact=True).count() >= 1
-                assert await page.get_by_text(declaration_no, exact=True).count() >= 1
-                assert receipt_no and await page.get_by_text(receipt_no, exact=True).count() >= 1
+                    async def fail_sync(route):
+                        await route.fulfill(
+                            status=500,
+                            content_type="application/json",
+                            body=json.dumps(
+                                {
+                                    "detail": {
+                                        "code": "forced_sync_failure",
+                                        "message": "同步失败，请稍后重试",
+                                    }
+                                },
+                                ensure_ascii=False,
+                            ),
+                        )
+
+                    await page.route(sync_pattern, fail_sync)
+                    await page.get_by_role("button", name="同步回执").click(timeout=5000)
+                    alert = page.get_by_role("alert").first
+                    await alert.wait_for(state="visible", timeout=5000)
+                    assert (await alert.inner_text()).strip()
+                    unchanged = await api.get(f"/api/v1/declarations/{declaration_no}")
+                    assert unchanged.json()["status"] == "submitted"
+                    await page.unroute(sync_pattern, fail_sync)
+
+                    await simulator_receipt(declaration_no, status="released", version=2)
+                    await page.get_by_role("button", name="同步回执").click(timeout=5000)
+                    synced = await _wait_declaration(api, declaration_no, "released", 2)
+                    assert synced["receipt_no"] == receipt_no
+                    await page.get_by_text("已放行", exact=True).first.wait_for(timeout=15000)
+                    await page.get_by_text("第 2 版", exact=True).first.wait_for(timeout=15000)
+                    assert await page.get_by_text(declaration_no, exact=True).count() >= 1
+                    assert receipt_no and await page.get_by_text(receipt_no, exact=True).count() >= 1
+
+                    await page.get_by_text(draft["declaration_no"], exact=True).first.click()
+                    await page.get_by_role("button", name="提交这张草稿").click(timeout=5000)
+                    submitted_draft = await _wait_declaration(
+                        api, draft["declaration_no"], "submitted", 1
+                    )
+                    assert submitted_draft["receipt_no"]
+                    await page.get_by_text(
+                        submitted_draft["receipt_no"], exact=True
+                    ).first.wait_for(timeout=15000)
+                    assert (
+                        await page.get_by_role("button", name="提交这张草稿").count() == 0
+                    )
+
+                    await page.get_by_text(sup["declaration_no"], exact=True).first.click()
+                    await page.get_by_role("button", name="补资料并重提").click(timeout=5000)
+                    supplemented = await _wait_declaration(
+                        api, sup["declaration_no"], "submitted", 3
+                    )
+                    assert supplemented["version"] == 3
+                    await page.get_by_text("第 3 版", exact=True).first.wait_for(timeout=15000)
+                    assert (
+                        await page.get_by_role("button", name="补资料并重提").count() == 0
+                    )
             finally:
                 await browser.close()

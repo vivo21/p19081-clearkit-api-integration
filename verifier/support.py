@@ -187,3 +187,16 @@ async def simulator_receipt(declaration_no: str, **updates: Any) -> dict[str, An
         response = await admin.post(f"/__admin/receipts/{declaration_no}", json=updates)
         assert response.status_code == 200, response.text
         return response.json()
+
+
+def assert_business_error(response: httpx.Response, expected_status: int) -> dict[str, Any]:
+    """只约束公开错误包、中文 message 与 HTTP 状态，不绑定未成文的 detail.code。"""
+    assert response.status_code == expected_status, response.text
+    detail = response.json().get("detail")
+    assert isinstance(detail, dict), response.text
+    code = detail.get("code")
+    message = detail.get("message")
+    assert isinstance(code, str) and code.strip(), response.text
+    assert isinstance(message, str) and message.strip(), response.text
+    assert any("\u4e00" <= char <= "\u9fff" for char in message), message
+    return detail
