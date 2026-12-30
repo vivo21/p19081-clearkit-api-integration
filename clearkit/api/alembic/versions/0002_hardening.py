@@ -20,7 +20,6 @@ def upgrade() -> None:
         "ix_submission_batches_submission_no",
         "submission_batches",
         ["submission_no"],
-        unique=True,
     )
 
 
