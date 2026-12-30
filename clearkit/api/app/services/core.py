@@ -1,8 +1,4 @@
-"""ClearKit 申报服务核心。
-
-初始工作区故意保留三类与中标承诺对应的缺口：申报提交没有服务端幂等、
-超值订单不自动拆单、回执入口没有验签。verifier 的基线失败账在 EVIDENCE.md。
-"""
+"""ClearKit 申报服务核心。"""
 from __future__ import annotations
 
 import asyncio
@@ -26,9 +22,9 @@ from app.models import (
     PlatformCircuit,
     Region,
     SubmissionBatch,
-    SupplementRecord,
     TaxDifference,
 )
+from app.services import idempotency, reconciliation, state_machine, supplements, splitting, tax
 from app.schemas import (
     BatchOut,
     CallbackAck,
@@ -45,7 +41,6 @@ from app.schemas import (
 )
 
 STATUS_VALUES = ("draft", "submitted", "inspecting", "released", "rejected", "returned")
-TERMINAL_BASELINE = {"released", "rejected"}
 
 
 def as_utc(value: dt.datetime) -> dt.datetime:
@@ -72,23 +67,6 @@ def request_fingerprint(payload: DeclarationCreate, business_date: dt.date) -> s
     return hashlib.sha256(
         json.dumps(canonical, ensure_ascii=False, sort_keys=True).encode("utf-8")
     ).hexdigest()
-
-
-def _split_amounts(total_cents: int, limit_cents: int) -> list[int]:
-    """初始实现：整单提交，不做自动拆单。"""
-    return [total_cents]
-
-
-def _transition_allowed(current: str, target: str) -> bool:
-    allowed = {
-        "draft": {"submitted"},
-        "submitted": {"inspecting", "released", "rejected", "returned"},
-        "inspecting": {"inspecting", "released", "rejected", "returned"},
-        "released": set(),
-        "rejected": set(),
-        "returned": {"inspecting", "released", "rejected"},
-    }
-    return target in allowed.get(current, set())
 
 
 async def _load_batch_out(
@@ -160,7 +138,13 @@ async def create_batch(
     now = as_utc(now)
     region, hs = await _validate_submission(session, payload)
     business_date = payload.business_date or now.date()
-    amounts = _split_amounts(payload.declared_value_cents, region.max_declared_value_cents)
+    fingerprint = request_fingerprint(payload, business_date)
+    existing = await idempotency.find_existing(session, payload.submission_no, fingerprint)
+    if existing is not None:
+        return await _load_batch_out(session, existing, replay=True)
+    amounts = splitting.split_amounts(
+        payload.declared_value_cents, region.max_declared_value_cents
+    )
     batch = SubmissionBatch(
         submission_no=payload.submission_no,
         order_no=payload.order_no,
@@ -168,7 +152,7 @@ async def create_batch(
         hs_code=hs.code,
         total_value_cents=payload.declared_value_cents,
         business_date=business_date,
-        request_fingerprint=request_fingerprint(payload, business_date),
+        request_fingerprint=fingerprint,
         receipt_no=None,
         piece_count=len(amounts),
         status="draft",
@@ -473,30 +457,41 @@ async def process_callback(
     if hs is None:
         raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
 
-    # 初始实现：未校验 X-ClearKit-Signature。
     applied = False
-    if payload.version < declaration.version:
-        outcome = "stale_version"
-    elif payload.version == declaration.version:
-        outcome = "duplicate_version"
-    elif declaration.status in TERMINAL_BASELINE:
-        outcome = "terminal_state"
-    elif not _transition_allowed(declaration.status, payload.status):
-        outcome = "invalid_transition"
-    else:
-        applied = True
-        outcome = "applied"
-        declaration.status = payload.status
-        declaration.version = payload.version
-        declaration.updated_at = now
-        expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
-        declaration.expected_tax_cents = expected
-        declaration.platform_tax_cents = payload.tax_cents
-        declaration.tax_difference_cents = payload.tax_cents - expected
-        if payload.status == "inspecting" and payload.supplement_due_at is not None:
-            declaration.supplement_due_at = as_utc(payload.supplement_due_at)
-
     business_date = payload.business_date or callback_timestamp.date()
+    outcome = state_machine.decide(
+        declaration.status, declaration.version, payload.status, payload.version
+    )
+    if outcome == "applied":
+        expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
+        difference = payload.tax_cents - expected
+        due = declaration.supplement_due_at
+        if payload.status == "inspecting" and payload.supplement_due_at is not None:
+            due = as_utc(payload.supplement_due_at)
+        applied = await state_machine.apply_transition(
+            session,
+            declaration,
+            new_status=payload.status,
+            new_version=payload.version,
+            expected_tax_cents=expected,
+            platform_tax_cents=payload.tax_cents,
+            tax_difference_cents=difference,
+            supplement_due_at=due,
+            now=now,
+        )
+        if applied:
+            declaration.tax_difference_cents = await tax.record_difference(
+                session,
+                declaration_no=declaration.declaration_no,
+                event_id=payload.event_id,
+                expected_tax_cents=expected,
+                callback_tax_cents=payload.tax_cents,
+                business_date=business_date,
+                now=now,
+            )
+        else:
+            outcome = "stale_version"
+
     event = CallbackEvent(
         event_id=payload.event_id,
         declaration_no=declaration.declaration_no,
@@ -540,127 +535,6 @@ async def get_callback_event(session: AsyncSession, event_id: str) -> CallbackEv
     return CallbackEventOut.model_validate(event)
 
 
-async def sync_declaration(
-    session: AsyncSession, declaration_no: str, now: dt.datetime
-) -> DeclarationOut:
-    now = as_utc(now)
-    declaration = (
-        await session.execute(
-            select(Declaration).where(Declaration.declaration_no == declaration_no)
-        )
-    ).scalar_one_or_none()
-    if declaration is None:
-        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "申报单不存在"})
-    try:
-        async with httpx.AsyncClient(
-            base_url=settings.platform_url, timeout=settings.platform_timeout_seconds
-        ) as client:
-            response = await client.get(f"/v1/declarations/{declaration_no}")
-    except httpx.HTTPError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail={"code": "platform_unavailable", "message": f"清关平台暂不可用：{exc}"},
-        ) from exc
-    if response.status_code == 404:
-        raise HTTPException(status_code=404, detail={"code": "not_found", "message": "平台没有该申报单"})
-    if response.status_code >= 400:
-        raise HTTPException(
-            status_code=502,
-            detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
-        )
-    raw_body = response.text
-    data = json.loads(raw_body)
-    version = int(data.get("version", 1))
-    target_status = str(data.get("status", "submitted"))
-    if target_status not in STATUS_VALUES:
-        raise HTTPException(
-            status_code=502,
-            detail={"code": "platform_bad_receipt", "message": "平台回执状态非法"},
-        )
-    declared_value = int(
-        data.get("declared_value_cents", declaration.declared_value_cents)
-    )
-    tax_cents = int(data.get("tax_cents", declaration.expected_tax_cents))
-    business_date = (
-        dt.date.fromisoformat(data["business_date"])
-        if data.get("business_date")
-        else declaration.business_date
-    )
-    applied = False
-    if version < declaration.version:
-        outcome = "stale_version"
-    elif version == declaration.version:
-        outcome = "duplicate_version"
-    elif declaration.status in TERMINAL_BASELINE:
-        outcome = "terminal_state"
-    elif not _transition_allowed(declaration.status, target_status):
-        outcome = "invalid_transition"
-    else:
-        applied = True
-        outcome = "applied"
-    event_id = f"POLL-{declaration.declaration_no}-V{version}"
-    existing = (
-        await session.execute(
-            select(CallbackEvent).where(CallbackEvent.event_id == event_id)
-        )
-    ).scalar_one_or_none()
-    if existing is None:
-        supplement_due_at = (
-            as_utc(dt.datetime.fromisoformat(data["supplement_due_at"]))
-            if data.get("supplement_due_at")
-            else None
-        )
-        if applied:
-            hs = await session.get(HsCode, declaration.hs_code)
-            if hs is None:
-                raise HTTPException(status_code=422, detail={"code": "unknown_hs_code", "message": "商品编码不存在"})
-            declaration.status = target_status
-            declaration.version = version
-            declaration.updated_at = now
-            expected = calc_tax(declaration.declared_value_cents, hs.tax_rate_bp)
-            declaration.expected_tax_cents = expected
-            declaration.platform_tax_cents = tax_cents
-            difference = tax_cents - expected
-            declaration.tax_difference_cents = difference
-            if difference != 0:
-                session.add(
-                    TaxDifference(
-                        declaration_no=declaration.declaration_no,
-                        event_id=event_id,
-                        expected_tax_cents=expected,
-                        callback_tax_cents=tax_cents,
-                        difference_cents=difference,
-                        business_date=business_date,
-                        created_at=now,
-                    )
-                )
-            if target_status == "inspecting" and supplement_due_at is not None:
-                declaration.supplement_due_at = supplement_due_at
-        session.add(
-            CallbackEvent(
-                event_id=event_id,
-                declaration_no=declaration.declaration_no,
-                nonce=f"POLL-NONCE-{declaration.declaration_no}-{version}",
-                version=version,
-                status=target_status,
-                declared_value_cents=declared_value,
-                tax_cents=tax_cents,
-                callback_timestamp=now,
-                received_at=now,
-                business_date=business_date,
-                source="poll",
-                raw_body=raw_body,
-                signature="",
-                applied=applied,
-                outcome=outcome,
-                supplement_due_at=supplement_due_at,
-            )
-        )
-    await session.commit()
-    await session.refresh(declaration)
-    return DeclarationOut.model_validate(declaration)
-
-
 async def supplement_declaration(
     session: AsyncSession,
     declaration_no: str,
@@ -680,24 +554,7 @@ async def supplement_declaration(
             status_code=409,
             detail={"code": "invalid_state", "message": "只有查验中的申报单可以补资料"},
         )
-    documents = [item.strip() for item in payload.documents if item.strip()]
-    missing = [name for name in settings.required_documents if name not in documents]
-    if missing:
-        raise HTTPException(
-            status_code=422,
-            detail={"code": "missing_documents", "message": "缺少补件：" + "、".join(missing)},
-        )
-    session.add(
-        SupplementRecord(
-            declaration_no=declaration.declaration_no,
-            version=declaration.version,
-            documents=documents,
-            note=payload.note,
-            created_at=now,
-        )
-    )
-    declaration.status = "submitted"
-    declaration.updated_at = now
+    await supplements.apply_supplement(session, declaration, payload, now)
     await session.commit()
     await session.refresh(declaration)
     return DeclarationOut.model_validate(declaration)

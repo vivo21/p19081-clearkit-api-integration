@@ -14,7 +14,7 @@ from app.schemas import (
     SupplementCreate,
     TaxDifferenceOut,
 )
-from app.services import core
+from app.services import core, sync
 
 router = APIRouter(prefix="/api/v1", tags=["申报"])
 
@@ -80,12 +80,12 @@ async def add_supplement(
 
 
 @router.post("/declarations/{declaration_no}/sync", response_model=DeclarationOut)
-async def sync_declaration(
+async def sync_receipt(
     declaration_no: str,
     request: Request,
     session: AsyncSession = Depends(get_session),
 ) -> DeclarationOut:
-    return await core.sync_declaration(session, declaration_no, logical_now(request))
+    return await sync.sync_declaration(session, declaration_no, logical_now(request))
 
 
 @router.get("/tax-differences", response_model=list[TaxDifferenceOut])
