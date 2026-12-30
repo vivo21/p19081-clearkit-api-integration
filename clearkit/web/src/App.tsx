@@ -11,6 +11,7 @@ import {
   type Region,
   type Status,
 } from "./api";
+import DeclarationDetail from "./components/DeclarationDetail";
 
 const STATUS_OPTIONS: Status[] = ["submitted", "inspecting", "released", "rejected", "returned"];
 
@@ -46,6 +47,7 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [detailBusy, setDetailBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
   const [form, setForm] = useState({
@@ -169,6 +171,7 @@ export default function App() {
     if (!selected || selected.status !== "draft") return;
     setFormError(null);
     setToast(null);
+    setDetailBusy(true);
     try {
       const updated = await api.submit(selected.declaration_no);
       setSelected(updated);
@@ -176,6 +179,44 @@ export default function App() {
       await fetchList();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "提交草稿失败");
+    } finally {
+      setDetailBusy(false);
+    }
+  }
+
+  async function syncSelected(declarationNo: string) {
+    setFormError(null);
+    setToast(null);
+    setDetailBusy(true);
+    try {
+      const updated = await api.sync(declarationNo);
+      setSelected(updated);
+      setToast(updated.status === "released" ? "回执同步成功，申报已放行" : "回执已同步");
+      await fetchList();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "同步回执失败");
+    } finally {
+      setDetailBusy(false);
+    }
+  }
+
+  async function supplementSelected(declarationNo: string) {
+    setFormError(null);
+    setToast(null);
+    setDetailBusy(true);
+    try {
+      const updated = await api.supplement(
+        declarationNo,
+        ["invoice", "packing_list"],
+        "界面补资料重提",
+      );
+      setSelected(updated);
+      setToast("补资料已重提，版本已递增");
+      await fetchList();
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "补资料重提失败");
+    } finally {
+      setDetailBusy(false);
     }
   }
 
@@ -460,103 +501,15 @@ export default function App() {
           </div>
         </section>
 
-        <aside className="card detail-card" aria-label="申报详情">
-          <div className="card-heading">
-            <div>
-              <span className="eyebrow">单票详情</span>
-              <h2>{selected ? "申报详情" : "尚未选择申报单"}</h2>
-            </div>
-            {selected && <StatusBadge status={selected.status} />}
-          </div>
-
-          {!selected ? (
-            <div className="empty-detail">
-              <div className="empty-illustration">CK</div>
-              <p>从中间台账选择一张申报单，或在左侧提交新的清关申报。</p>
-              <ul>
-                <li>查看受理号与回执版本</li>
-                <li>核对试算税费与平台税费差异</li>
-                <li>查验中的申报可补资料重提</li>
-              </ul>
-            </div>
-          ) : (
-            <div className="detail-body">
-              <div className="detail-hero">
-                <span>申报单号</span>
-                <strong>{selected.declaration_no}</strong>
-                <p>第 {selected.piece_no} / {selected.piece_count} 份</p>
-              </div>
-              <dl className="detail-grid">
-                <div>
-                  <dt>申报号</dt>
-                  <dd>{selected.submission_no}</dd>
-                </div>
-                <div>
-                  <dt>订单号</dt>
-                  <dd>{selected.order_no}</dd>
-                </div>
-                <div>
-                  <dt>目的关区</dt>
-                  <dd>{regionNames[selected.region_code] ?? selected.region_code}</dd>
-                </div>
-                <div>
-                  <dt>商品编码</dt>
-                  <dd>{selected.hs_code}</dd>
-                </div>
-                <div>
-                  <dt>商品名称</dt>
-                  <dd>{selectedHs?.name ?? "—"}</dd>
-                </div>
-                <div>
-                  <dt>税率</dt>
-                  <dd>{selectedHs ? formatRate(selectedHs.tax_rate_bp) : "—"}</dd>
-                </div>
-                <div>
-                  <dt>申报金额</dt>
-                  <dd>{formatMoney(selected.declared_value_cents)}</dd>
-                </div>
-                <div>
-                  <dt>版本</dt>
-                  <dd>第 {selected.version} 版</dd>
-                </div>
-                <div>
-                  <dt>受理号</dt>
-                  <dd>{selected.receipt_no ?? "待平台受理"}</dd>
-                </div>
-                <div>
-                  <dt>业务日期</dt>
-                  <dd>{selected.business_date}</dd>
-                </div>
-                <div>
-                  <dt>试算税费</dt>
-                  <dd>{formatMoney(selected.expected_tax_cents)}</dd>
-                </div>
-                <div>
-                  <dt>平台税费</dt>
-                  <dd>{formatMoney(selected.platform_tax_cents)}</dd>
-                </div>
-                <div>
-                  <dt>税费差异</dt>
-                  <dd className={selected.tax_difference_cents !== 0 ? "diff" : ""}>
-                    {formatMoney(selected.tax_difference_cents)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>补资料截止</dt>
-                  <dd>{formatUtc(selected.supplement_due_at)}</dd>
-                </div>
-              </dl>
-              {selected.status === "draft" && (
-                <button type="button" className="primary-button detail-action" onClick={() => void submitDraft()}>
-                  提交这张草稿
-                </button>
-              )}
-              <div className="detail-note">
-                状态与版本只由验签回执推进；页面不会直接改写状态机。
-              </div>
-            </div>
-          )}
-        </aside>
+        <DeclarationDetail
+          declaration={selected}
+          hs={selectedHs}
+          regionName={selected ? regionNames[selected.region_code] ?? selected.region_code : undefined}
+          busy={detailBusy}
+          onDraftSubmit={() => void submitDraft()}
+          onSync={(declarationNo) => void syncSelected(declarationNo)}
+          onSupplement={(declarationNo) => void supplementSelected(declarationNo)}
+        />
       </main>
     </div>
   );

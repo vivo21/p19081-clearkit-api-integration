@@ -116,6 +116,16 @@ export const api = {
       method: "POST",
       body: "{}",
     }),
+  sync: (declarationNo: string) =>
+    request<Declaration>(`/declarations/${encodeURIComponent(declarationNo)}/sync`, {
+      method: "POST",
+      body: "{}",
+    }),
+  supplement: (declarationNo: string, documents: string[], note?: string) =>
+    request<Declaration>(`/declarations/${encodeURIComponent(declarationNo)}/supplements`, {
+      method: "POST",
+      body: JSON.stringify({ documents, note }),
+    }),
 };
 
 export function yuanToCents(value: string): number {

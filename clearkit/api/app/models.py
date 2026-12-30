@@ -33,7 +33,7 @@ class SubmissionBatch(Base):
     __tablename__ = "submission_batches"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    submission_no: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    submission_no: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
     order_no: Mapped[str] = mapped_column(String(64), nullable=False)
     region_code: Mapped[str] = mapped_column(String(24), nullable=False)
     hs_code: Mapped[str] = mapped_column(String(32), nullable=False)

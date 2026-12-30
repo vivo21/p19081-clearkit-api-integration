@@ -611,6 +611,11 @@ tbody tr:hover {
   width: 100%;
 }
 
+.detail-supplement {
+  width: 100%;
+  margin-top: 8px;
+}
+
 .detail-note {
   margin-top: 14px;
   padding: 9px 10px;

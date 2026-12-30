@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.clock import logical_now
 from app.db import get_session
 from app.schemas import ExpireRequest, ReconciliationReport
-from app.services import core
+from app.services import core, reconciliation as recon_service
 
 router = APIRouter(prefix="/api/v1", tags=["维护与对账"])
 
@@ -27,4 +27,4 @@ async def expire_supplements(
 async def reconciliation(
     business_date: dt.date, session: AsyncSession = Depends(get_session)
 ) -> ReconciliationReport:
-    return await core.reconcile(session, business_date)
+    return await recon_service.build_report(session, business_date)
