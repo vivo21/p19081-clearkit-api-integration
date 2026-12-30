@@ -568,7 +568,8 @@ async def sync_declaration(
             status_code=502,
             detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
         )
-    data = response.json()
+    raw_body = response.text
+    data = json.loads(raw_body)
     version = int(data.get("version", 1))
     target_status = str(data.get("status", "submitted"))
     if target_status not in STATUS_VALUES:
@@ -604,7 +605,6 @@ async def sync_declaration(
         )
     ).scalar_one_or_none()
     if existing is None:
-        raw_body = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         supplement_due_at = (
             as_utc(dt.datetime.fromisoformat(data["supplement_due_at"]))
             if data.get("supplement_due_at")

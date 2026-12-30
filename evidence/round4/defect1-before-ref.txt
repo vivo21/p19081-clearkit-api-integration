@@ -1,0 +1,12 @@
+.........F......................                                         [100%]
+================================== FAILURES ===================================
+__________________ test_lost_callback_is_repaired_by_polling __________________
+test_resilience_regression.py:141: in test_lost_callback_is_repaired_by_polling
+    assert event["raw_body"] == platform_body
+E   assert '{"business_d...,"version":2}' == '{"declaratio...due_at":null}'
+E     
+E     - {"declaration_no":"CLR-RES-POLL-001-0001-01","receipt_no":"CLR-REC-4DBE1C1480F2-01","status":"released","version":2,"declared_value_cents":120000,"tax_cents":4321,"business_date":"2026-12-27","submission_no":"RES-POLL-001","piece_no":1,"supplement_due_at":null}
+E     + {"business_date":"2026-12-27","declaration_no":"CLR-RES-POLL-001-0001-01","declared_value_cents":120000,"piece_no":1,"receipt_no":"CLR-REC-4DBE1C1480F2-01","status":"released","submission_no":"RES-POLL-001","supplement_due_at":null,"tax_cents":4321,"version":2}
+=========================== short test summary info ===========================
+FAILED test_resilience_regression.py::test_lost_callback_is_repaired_by_polling
+1 failed, 31 passed in 72.72s (0:01:12)

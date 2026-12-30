@@ -3,7 +3,7 @@
 ___________________ test_tampered_callback_is_rejected_401 ____________________
 test_callbacks.py:46: in test_tampered_callback_is_rejected_401
     assert response.status_code == 401, response.text
-E   AssertionError: {"event_id":"EVT--001-0001-01-V2-d224a121","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
+E   AssertionError: {"event_id":"EVT--001-0001-01-V2-670105bb","declaration_no":"CLR-CB-TAMPER-001-0001-01","accepted":true,"applied":true,"reason":null,"duplicate":false,"version":2,"status":"released","declaration_version":2,"declaration_status":"released"}
 E   assert 200 == 401
 E    +  where 200 = <Response [200 OK]>.status_code
 __________________________ test_returned_is_terminal __________________________
@@ -54,4 +54,4 @@ FAILED test_submission.py::test_over_value_order_splits_within_region_limit
 FAILED test_supplements.py::test_supplement_increments_declaration_version - ...
 FAILED test_tax_reconciliation.py::test_callback_tax_difference_is_recorded
 FAILED test_ui_e2e.py::test_page_declaration_and_status_flow - playwright._im...
-7 failed, 25 passed in 18.15s
+7 failed, 25 passed in 34.34s

@@ -1,0 +1,12 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+______________ test_review_poll_raw_body_is_exact_platform_body _______________
+test_review_poll_raw_bytes.py:49: in test_review_poll_raw_body_is_exact_platform_body
+    assert row._mapping["raw_body"] == exact_platform_body
+E   assert '{"business_d...,"version":2}' == '{"declaratio...due_at":null}'
+E     
+E     - {"declaration_no":"CLR-REVIEW-POLL-RAW-001-0001-01","receipt_no":"CLR-REC-E3470513EA29-01","status":"released","version":2,"declared_value_cents":120000,"tax_cents":4321,"business_date":"2026-12-27","submission_no":"REVIEW-POLL-RAW-001","piece_no":1,"supplement_due_at":null}
+E     + {"business_date":"2026-12-27","declaration_no":"CLR-REVIEW-POLL-RAW-001-0001-01","declared_value_cents":120000,"piece_no":1,"receipt_no":"CLR-REC-E3470513EA29-01","status":"released","submission_no":"REVIEW-POLL-RAW-001","supplement_due_at":null,"tax_cents":4321,"version":2}
+=========================== short test summary info ===========================
+FAILED test_review_poll_raw_bytes.py::test_review_poll_raw_body_is_exact_platform_body
+1 failed in 0.63s

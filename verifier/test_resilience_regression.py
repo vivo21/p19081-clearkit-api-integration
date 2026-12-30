@@ -4,12 +4,14 @@ from __future__ import annotations
 import json
 import time
 
+import httpx
 from sqlalchemy import text
 
 from app.db import engine
 from support import (
     BUSINESS_DATE,
     HS_RATE_3,
+    PLATFORM_URL,
     REGION_SOUTH,
     assert_business_error,
     clock_headers,
@@ -21,6 +23,14 @@ from support import (
     simulator_script,
     simulator_stats,
 )
+
+
+async def _platform_declaration_text(declaration_no: str) -> str:
+    """直接读取平台模拟器的原始响应文本，作为轮询 raw_body 的独立 oracle。"""
+    async with httpx.AsyncClient(base_url=PLATFORM_URL, timeout=10) as simulator:
+        response = await simulator.get(f"/v1/declarations/{declaration_no}")
+    assert response.status_code == 200, response.text
+    return response.text
 
 
 async def _poll_events(declaration_no: str) -> list[dict]:
@@ -102,6 +112,10 @@ async def test_lost_callback_is_repaired_by_polling(client):
         version=2,
         tax_cents=4321,
     )
+    platform_body = await _platform_declaration_text(declaration_no)
+    assert platform_body != json.dumps(
+        json.loads(platform_body), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ), "模拟器响应不是排序后的紧凑 JSON，测试需要未改写原文"
     response = await client.post(
         f"/api/v1/declarations/{declaration_no}/sync",
         json={},
@@ -124,6 +138,7 @@ async def test_lost_callback_is_repaired_by_polling(client):
     assert event["status"] == "released"
     assert event["applied"] is True
     assert event["outcome"] == "applied"
+    assert event["raw_body"] == platform_body
     archived = json.loads(event["raw_body"])
     assert archived["declaration_no"] == declaration_no
     assert archived["version"] == 2
@@ -145,6 +160,7 @@ async def test_lost_callback_is_repaired_by_polling(client):
 
     # 终态后更高版本的轮询：归档 source=poll 事件但 application 被拒绝。
     await simulator_receipt(declaration_no, status="rejected", version=3, tax_cents=9999)
+    terminal_platform_body = await _platform_declaration_text(declaration_no)
     terminal_response = await client.post(
         f"/api/v1/declarations/{declaration_no}/sync",
         json={},
@@ -160,12 +176,14 @@ async def test_lost_callback_is_repaired_by_polling(client):
     assert ignored["status"] == "rejected"
     assert ignored["applied"] is False
     assert ignored["outcome"] == "terminal_state"
+    assert ignored["raw_body"] == terminal_platform_body
     ignored_body = json.loads(ignored["raw_body"])
     assert ignored_body["version"] == 3
     assert ignored_body["status"] == "rejected"
 
     # 旧版本轮询也不会回退，且仍会被留档。
     await simulator_receipt(declaration_no, status="submitted", version=1, tax_cents=0)
+    stale_platform_body = await _platform_declaration_text(declaration_no)
     stale_response = await client.post(
         f"/api/v1/declarations/{declaration_no}/sync",
         json={},
@@ -181,6 +199,7 @@ async def test_lost_callback_is_repaired_by_polling(client):
     assert stale["status"] == "submitted"
     assert stale["applied"] is False
     assert stale["outcome"] == "stale_version"
+    assert stale["raw_body"] == stale_platform_body
     assert json.loads(stale["raw_body"])["version"] == 1
     rows = (
         await client.get(
