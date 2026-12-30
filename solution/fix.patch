@@ -129,7 +129,7 @@ index 1c60173..e2e1cc3 100644
 -    return await core.reconcile(session, business_date)
 +    return await recon_service.build_report(session, business_date)
 diff --git a/clearkit/api/app/services/core.py b/clearkit/api/app/services/core.py
-index 9a0101e..2ecb02e 100644
+index 46f0436..2ecb02e 100644
 --- a/clearkit/api/app/services/core.py
 +++ b/clearkit/api/app/services/core.py
 @@ -1,8 +1,4 @@
@@ -286,7 +286,8 @@ index 9a0101e..2ecb02e 100644
 -            status_code=502,
 -            detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
 -        )
--    data = response.json()
+-    raw_body = response.text
+-    data = json.loads(raw_body)
 -    version = int(data.get("version", 1))
 -    target_status = str(data.get("status", "submitted"))
 -    if target_status not in STATUS_VALUES:
@@ -322,7 +323,6 @@ index 9a0101e..2ecb02e 100644
 -        )
 -    ).scalar_one_or_none()
 -    if existing is None:
--        raw_body = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 -        supplement_due_at = (
 -            as_utc(dt.datetime.fromisoformat(data["supplement_due_at"]))
 -            if data.get("supplement_due_at")
@@ -654,7 +654,7 @@ index 0000000..02f2fcb
 +    declaration.updated_at = now
 diff --git a/clearkit/api/app/services/sync.py b/clearkit/api/app/services/sync.py
 new file mode 100644
-index 0000000..a0093a5
+index 0000000..a428a1a
 --- /dev/null
 +++ b/clearkit/api/app/services/sync.py
 @@ -0,0 +1,110 @@
@@ -702,7 +702,8 @@ index 0000000..a0093a5
 +            status_code=502,
 +            detail={"code": "platform_unavailable", "message": f"平台返回 {response.status_code}"},
 +        )
-+    data = response.json()
++    raw_body = response.text
++    data = json.loads(raw_body)
 +    version = int(data.get("version", 1))
 +    target_status = str(data.get("status", "submitted"))
 +    if target_status not in {"draft", "submitted", "inspecting", "released", "rejected", "returned"}:
@@ -721,7 +722,6 @@ index 0000000..a0093a5
 +        await session.execute(select(CallbackEvent).where(CallbackEvent.event_id == event_id))
 +    ).scalar_one_or_none()
 +    if existing is None:
-+        raw_body = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 +        if applied:
 +            hs = await session.get(HsCode, declaration.hs_code)
 +            if hs is None:
